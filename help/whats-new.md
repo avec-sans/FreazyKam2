@@ -14,6 +14,12 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Comic Sans MS, Courier New Bold and Times New Roman are gone, as their license does not allow us to pass them on. Text made with them stays as it is until you edit it. It is then redrawn in Comic Neue, Cousine Bold or Tinos.
 - Fixed: where two letters of a text overlapped, the overlap was cut as a hole. They are now one outline.
 - Fixed: resizing a text whose font was not loaded could redraw it in Roboto, or empty it.
+- **More than one machine:** **Workshop → Machines**, which was Machine profile, lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings, and an icon you choose. The **Machine** step and Search can switch too.
+- With more than one machine, **Project settings** has the **Machine** beside the project's name. A project remembers which one it is for. Opened with another machine in use, it says so there and in the export check, and offers to switch. It never switches by itself.
+- **Workshop → Export all settings…** and **Import settings…** save and load everything this browser keeps, as a backup or for another computer. They were under Settings File in the machine profile.
+- A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export this machine…** (was Export machine only), which now includes the post-processor when it is your own.
+- **Workshop → Machines** has **Import** and **Export machines**. The spindles and post-processors of your own that they run on go along. Controller addresses and probe settings do not.
+- **Machines** has the controller's address, a host name such as `fluidnc.local` or an IP address.
 
 ## December 27, 2026
 
