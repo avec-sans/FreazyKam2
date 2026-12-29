@@ -8,7 +8,7 @@ leftover as **one useful piece**, not scraps.
 ## Pack From shapes the offcut
 
 ```
-  Left Edge                    Bottom Edge
+  Left                         Bottom
   ┌───────────┬──────┐         ┌──────────────────┐
   │ parts     │      │         │     offcut       │
   │ packed    │offcut│         ├──────────────────┤
@@ -16,6 +16,9 @@ leftover as **one useful piece**, not scraps.
   └───────────┴──────┘         └──────────────────┘
   long strip left over         wide band left over
 ```
+
+**Right** and **Top** are the same two with the offcut at the other end, for a board whose good
+or clamped edge is there.
 
 Same waste, different shape. A strip is good for rails; a band suits panels.
 

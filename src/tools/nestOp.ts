@@ -48,6 +48,7 @@ import { cellOffset, nestCell } from '../cam/sheets'
 import { flattenPath, type Pt2 } from '../cam/pathFlattener'
 import { interiorPoint, ringsBBox, ringCrossingsAtY } from '../cam/geom'
 import { snapToGap } from './nestSnap'
+import type { PackEdge } from '../importers/svgImporter'
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -84,9 +85,10 @@ export interface NestParams {
    * left over is a full-height strip off the END of the board — which is the
    * piece a woodworker can actually use, because length is the dimension you
    * trim and width is whatever the board already is. 'bottom' packs in rows from
-   * the bottom edge instead, for stock whose long axis runs the other way.
+   * the bottom edge instead, for stock whose long axis runs the other way. 'right'
+   * and 'top' are those two seen in a mirror: the offcut is then at the other end.
    */
-  packFrom?: 'left' | 'bottom'
+  packFrom?: PackEdge
   /** Whether a part may be nested inside another part's hole. */
   useHoles: boolean
   /** Ring sets that are already occupied — paths that were not selected for nesting. */
@@ -633,13 +635,26 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   // then translate by the swapped offset. Written out, with S the swap:
   //   S ∘ (rotate θ about c, then translate d) ∘ S
   //     = rotate −θ about Sc, then translate Sd
-  const flip = (params.packFrom ?? 'left') === 'left'
-  const swapRings = (rs: Pt2[][]): Pt2[][] =>
-    flip ? rs.map((r) => r.map(([x, y]) => [y, x] as Pt2)) : rs
-  const work: NestItem[] = flip
-    ? items.map((i) => ({ id: i.id, rings: swapRings(i.rings), currentAngleDeg: -(i.currentAngleDeg ?? 0) }))
-    : items
-  const obstacles = flip ? params.obstacles?.map(swapRings) : params.obstacles
+  //
+  // FROM THE FAR EDGE ('right', 'top') the stock is mirrored first, x → width − x or
+  // y → height − y, and the rest is as for 'left' and 'bottom'. A mirror turns the angle
+  // round as the swap does, so with both ('right') the angle comes back as it went in.
+  const packFrom = params.packFrom ?? 'left'
+  const flip = packFrom === 'left' || packFrom === 'right'
+  const far = packFrom === 'right' || packFrom === 'top'
+  const turnSign = flip === far ? 1 : -1
+  const mirror = ([x, y]: Pt2): Pt2 => !far ? [x, y] : flip ? [params.sheetWidthMM - x, y] : [x, params.sheetHeightMM - y]
+  /** The mirror for a move rather than a point. */
+  const mirrorMove = (dx: number, dy: number): Pt2 => !far ? [dx, dy] : flip ? [-dx, dy] : [dx, -dy]
+  const toPacking = (rs: Pt2[][]): Pt2[][] => rs.map((r) => r.map((p) => {
+    const [x, y] = mirror(p)
+    return flip ? [y, x] : [x, y]
+  }))
+  const asIs = !flip && !far
+  const work: NestItem[] = asIs
+    ? items
+    : items.map((i) => ({ id: i.id, rings: toPacking(i.rings), currentAngleDeg: turnSign * (i.currentAngleDeg ?? 0) }))
+  const obstacles = asIs ? params.obstacles : params.obstacles?.map(toPacking)
   /** The parts as the caller gave them, for parking, which happens in real space. */
   const realRings = new Map(items.map((i) => [i.id, i.rings]))
   const W = flip ? params.sheetHeightMM : params.sheetWidthMM
@@ -931,27 +946,36 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   // `|| 0` is not decoration: negating an angle of zero gives -0, which is a
   // DIFFERENT value to Object.is and so to every strict comparison a caller might
   // make against "no rotation at all".
-  const out = placements.map((p): NestPlacement => flip
-    ? { ...p, angleDeg: -p.angleDeg || 0, pivotX: p.pivotY, pivotY: p.pivotX, dx: p.dy, dy: p.dx }
-    : p)
+  const realPivot = (u: number, v: number): Pt2 => mirror(flip ? [v, u] : [u, v])
+  const out = placements.map((p): NestPlacement => {
+    if (asIs) return p
+    const [pivotX, pivotY] = realPivot(p.pivotX, p.pivotY)
+    const [dx, dy] = flip ? mirrorMove(p.dy, p.dx) : mirrorMove(p.dx, p.dy)
+    return { ...p, angleDeg: turnSign * p.angleDeg || 0, pivotX, pivotY, dx, dy }
+  })
 
   // ── Shared lines ───────────────────────────────────────────────────────────
-  // In real coordinates, so it slides toward the real edge the nest grew from.
+  // In real coordinates, mirrored for a far edge, so it slides toward the edge the nest grew
+  // from. What is used is measured from that edge as well.
   let usedW = flip ? usedRows * res : usedCols * res
   let usedH = flip ? usedCols * res : usedRows * res
   if (params.snapGapMM && params.snapGapMM > 0 && out.length > 0) {
     const placedRings = (p: NestPlacement) => {
       const base = realRings.get(p.id.includes('#') ? p.id.slice(0, p.id.indexOf('#')) : p.id) ?? []
-      return translateRings(rotateRings(usableRings(base), p.pivotX, p.pivotY, p.angleDeg), p.dx, p.dy)
+      const rings = translateRings(rotateRings(usableRings(base), p.pivotX, p.pivotY, p.angleDeg), p.dx, p.dy)
+      return far ? rings.map((r) => r.map(mirror)) : rings
     }
     const shifts = snapToGap(
       out.map((p) => ({ id: p.id, rings: placedRings(p) })),
-      params.obstacles ?? [],
-      { gapMM: params.snapGapMM, sheetWidthMM: params.sheetWidthMM, sheetHeightMM: params.sheetHeightMM, marginMM: params.marginMM, packFrom: params.packFrom ?? 'left' },
+      (far ? params.obstacles?.map((rs) => rs.map((r) => r.map(mirror))) : params.obstacles) ?? [],
+      { gapMM: params.snapGapMM, sheetWidthMM: params.sheetWidthMM, sheetHeightMM: params.sheetHeightMM, marginMM: params.marginMM, packFrom: flip ? 'left' : 'bottom' },
     )
     for (const p of out) {
       const d = shifts.get(p.id)
-      if (d) { p.dx += d.dx; p.dy += d.dy }
+      if (!d) continue
+      const [dx, dy] = mirrorMove(d.dx, d.dy)
+      p.dx += dx
+      p.dy += dy
     }
     const bb = ringsBBox(out.flatMap(placedRings))
     if (bb) { usedW = bb.maxX; usedH = bb.maxY }
@@ -981,9 +1005,8 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
     // the offsets: parking used to state no turn while measuring from a turned
     // part's bounding box, which put it in the wrong place whenever the two
     // disagreed.
-    const angleDeg = flip ? -entry.base.angle || 0 : entry.base.angle
-    const pivotX = flip ? entry.pivotY : entry.pivotX
-    const pivotY = flip ? entry.pivotX : entry.pivotY
+    const angleDeg = turnSign * entry.base.angle || 0
+    const [pivotX, pivotY] = realPivot(entry.pivotX, entry.pivotY)
     const bb = ringsBBox(usableRings(rotateRings(rings, pivotX, pivotY, angleDeg)))
     if (!bb) continue
     const w = bb.maxX - bb.minX

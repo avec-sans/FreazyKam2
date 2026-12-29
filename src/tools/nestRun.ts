@@ -17,7 +17,7 @@ import { useTabStore } from '../store/tabStore'
 import { rebatchTabs } from '../store/copyPaths'
 import { uid } from '../uid'
 import { runInWorkerFor } from '../workers/workerClient'
-import type { FillParams, PathDefinition, NestStamp } from '../importers/svgImporter'
+import type { FillParams, PackEdge, PathDefinition, NestStamp } from '../importers/svgImporter'
 
 /** The worker key a nest runs under — what its Stop button cancels (see cancelWork). */
 export const NEST_JOB = 'nest'
@@ -54,7 +54,7 @@ export interface NestFormState {
   spacingMM: number
   marginMM: number
   rotation: RotOption
-  packFrom: 'left' | 'bottom'
+  packFrom: PackEdge
   useHoles: boolean
   avoidOthers: boolean
   /** Carry what will not fit onto more sheets of the same stock, beside and below it. */
