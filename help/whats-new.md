@@ -8,6 +8,13 @@ Newest first. The date at the bottom right of the app is the version you have.
 - The panels no longer jump sideways when a scrollbar appears or goes.
 - **Nest** can start in any corner of the stock, or stand centred on an edge or in the middle. **Pack From** is now a picture of the board: click a corner, an edge or the middle, then pick **Horizontal** or **Vertical**. It shows how the board fills and where the offcut stays.
 - Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
+- On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room. The tools start as a list there; **Tiles** is one click away, and is remembered apart from your choice on a wide window.
+- In a narrow window, units, the assistant, the theme and help are in the **…** menu at the top right, and **Export** always fits.
+- **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
+- On a touch screen, buttons, rows and fields are bigger. What a mouse finds by hovering is always there, or under **⋯** on the row.
+- In **Program**, drag an operation by its grip with a finger. Anywhere else on the list, a finger scrolls.
+- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https.
+- On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).
