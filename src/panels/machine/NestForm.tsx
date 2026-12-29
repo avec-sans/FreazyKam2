@@ -30,6 +30,14 @@ export interface NestEditCtx {
   defId: string
 }
 
+/** What each Pack From leaves over. */
+const OFFCUT = {
+  left: 'The offcut is left as a full-height strip off the end of the board.',
+  right: 'The offcut is left as a full-height strip at the left end of the board.',
+  bottom: 'The offcut is left as a full-width band along the top of the stock.',
+  top: 'The offcut is left as a full-width band along the bottom of the stock.',
+} as const
+
 export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: NestEditCtx }) {
   const livePaths = usePathsStore((s) => s.paths)
   const selection = useSelectedPaths()
@@ -247,14 +255,11 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
 
       <div>
         <ToggleRow label="Pack From"
-          options={['left', 'bottom'] as const}
-          labels={{ left: 'Left Edge', bottom: 'Bottom Edge' }}
+          options={['left', 'right', 'bottom', 'top'] as const}
           value={form.packFrom}
           onChange={(v) => up('packFrom', v)} />
         <p className="text-label text-secondary normal-case mt-1">
-          {form.packFrom === 'left'
-            ? 'The offcut is left as a full-height strip off the end of the board.'
-            : 'The offcut is left as a full-width band along the top of the stock.'}
+          {OFFCUT[form.packFrom]}
         </p>
       </div>
 
