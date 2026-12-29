@@ -15,6 +15,11 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).
 - Machine step: a sound when a job is done, and another when it stops early. The **bell** on the **Job** card turns it off.
+- **Nest** can take the gap between parts **From Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
+- After nesting, the form says when a tab is cut away by the part next to it, and offers **Place Holding Strips**. Such a tab no longer counts as holding the part, in the project settings and the export check.
+- **Nest** is also under **Job** in the **CAM** half of the tool list.
+- **Profile** → **Optimize Path** can have a **Finishing Pass**. The line between two parts is roughed once, then each part gets a finishing lap of its own.
+- **Align** → **Distribute** has the same gap, under **Toolpaths**.
 
 ## December 28, 2026
 
