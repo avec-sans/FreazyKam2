@@ -1,5 +1,5 @@
-// WHERE A NEST STARTS AND WHICH WAY IT FILLS, on a picture of the stock: a corner, or an edge the
-// parts stand centred on, and a direction. The picture shows the choice: the parts, the first
+// WHERE A NEST STARTS AND WHICH WAY IT FILLS, on a picture of the stock: a corner, an edge the
+// parts stand centred on, or the middle, and a direction. The picture shows the choice: the parts, the first
 // one lit when it has a corner of its own, and the offcut that is left. A place is picked by
 // clicking that part of the board.
 
@@ -9,20 +9,21 @@ import type { PackStart } from '../../importers/svgImporter'
 /** 'bottom' fills in rows, 'left' in columns (NestStamp packFrom). */
 type PackFrom = 'left' | 'bottom'
 
-// The board in thirds, row by row from the top. Nothing starts in the middle of it.
-const PLACES: readonly (PackStart | null)[] = [
-  'top-left', 'top', 'top-right', 'left', null, 'right', 'bottom-left', 'bottom', 'bottom-right',
+// The board in thirds, row by row from the top.
+const PLACES: readonly PackStart[] = [
+  'top-left', 'top', 'top-right', 'left', 'centre', 'right', 'bottom-left', 'bottom', 'bottom-right',
 ]
 const isRight = (s: PackStart) => s.endsWith('right')
 const isTop = (s: PackStart) => s.startsWith('top')
 /** Centred from side to side, or up and down. */
-const midX = (s: PackStart) => s === 'top' || s === 'bottom'
-const midY = (s: PackStart) => s === 'left' || s === 'right'
+const midX = (s: PackStart) => s === 'top' || s === 'bottom' || s === 'centre'
+const midY = (s: PackStart) => s === 'left' || s === 'right' || s === 'centre'
 
-const placeName = (s: PackStart) => midX(s) || midY(s) ? `Centred on the ${s}` : `Start ${s.replace('-', ' ')}`
+const placeName = (s: PackStart) => s === 'centre' ? 'In the middle' : midX(s) || midY(s) ? `Centred on the ${s}` : `Start ${s.replace('-', ' ')}`
 
 /** What the choice does and leaves over, in a sentence each. */
 export function packFromText(from: PackFrom, start: PackStart): string {
+  if (start === 'centre') return `${from === 'left' ? 'Columns' : 'Rows'} in the middle of the stock. The offcut is a border all round.`
   const x = isRight(start) ? 'right' : 'left', y = isTop(start) ? 'top' : 'bottom'
   if (from === 'left') {
     return midX(start) ? `Columns from the ${y}, centred. The offcut is a strip on either side.`
@@ -79,7 +80,7 @@ export function PackFromPicker({ from, start, widthMM, heightMM, onChange }: {
               )
             })}
             <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
-              {PLACES.map((s, i) => s === null ? <span key={i} /> : (
+              {PLACES.map((s) => (
                 <button key={s} type="button" aria-pressed={s === start} aria-label={placeName(s)} title={placeName(s)}
                   onClick={() => onChange(from, s)}
                   className="group relative focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tint-select-fg">

@@ -201,8 +201,8 @@ export type PathDefinition = { id: string } & (
   | { kind: 'revolve'; sourceId: string; axisMM: number; across: boolean }
 )
 
-/** Where on the stock a nest starts: in a corner, or against an edge and centred along it. */
-export type PackStart = 'bottom-left' | 'bottom' | 'bottom-right' | 'left' | 'right' | 'top-left' | 'top' | 'top-right'
+/** Where on the stock a nest starts: in a corner, against an edge and centred along it, or in the middle. */
+export type PackStart = 'bottom-left' | 'bottom' | 'bottom-right' | 'left' | 'centre' | 'right' | 'top-left' | 'top' | 'top-right'
 
 /** The settings a plain nest was run with — what its chip reopens the form on. */
 export interface NestStamp {
@@ -213,7 +213,7 @@ export interface NestStamp {
   rotationStepDeg: number
   /** 'left' = in columns, 'bottom' = in rows. */
   packFrom: 'left' | 'bottom'
-  /** The corner or edge the nest starts at. Absent = bottom left. */
+  /** Where the nest starts. Absent = bottom left. */
   packStart?: PackStart
   useHoles: boolean
   avoidOthers: boolean
@@ -234,7 +234,7 @@ export interface FillParams {
   rotationStepDeg: number
   /** 'left' = in columns, 'bottom' = in rows. */
   packFrom: 'left' | 'bottom'
-  /** The corner or edge the nest starts at. Absent = bottom left. */
+  /** Where the nest starts. Absent = bottom left. */
   packStart?: PackStart
   useHoles: boolean
   avoidOthers: boolean

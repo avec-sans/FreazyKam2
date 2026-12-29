@@ -92,7 +92,8 @@ export interface NestParams {
    * Where the nest starts, bottom left when absent. In a corner, the first part goes there. With 'left' the columns
    * then stand along that corner's side of the board and fill away from it, with 'bottom'
    * the rows do, so the offcut is always on the opposite side. An edge ('bottom', 'left' …) is
-   * packed from its bottom or left end and then centred along the edge, all in one piece.
+   * packed from its bottom or left end and then centred along the edge, all in one piece;
+   * 'centre' is centred both ways, which leaves the offcut all round.
    */
   packStart?: PackStart
   /** Whether a part may be nested inside another part's hole. */
@@ -648,8 +649,10 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   const flip = (params.packFrom ?? 'left') === 'left'
   const start = params.packStart ?? 'bottom-left'
   const fromRight = start.endsWith('right'), fromTop = start.startsWith('top')
-  /** The axis an edge start centres the nest along, null for a corner. */
-  const centreAxis = start === 'bottom' || start === 'top' ? 0 : start === 'left' || start === 'right' ? 1 : null
+  /** The axes (0 = x) the nest is centred along: none for a corner, both for the middle. */
+  const centreAxes: (0 | 1)[] = start === 'centre' ? [0, 1]
+    : start === 'bottom' || start === 'top' ? [0]
+      : start === 'left' || start === 'right' ? [1] : []
   const mirrored = fromRight || fromTop
   const turnSign = [flip, fromRight, fromTop].filter(Boolean).length % 2 ? -1 : 1
   const mirror = ([x, y]: Pt2): Pt2 => [fromRight ? params.sheetWidthMM - x : x, fromTop ? params.sheetHeightMM - y : y]
@@ -1005,14 +1008,15 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   // ── Centring ───────────────────────────────────────────────────────────────
   // As one piece, so every gap and shared line stays as packed. What lies in the way on the
   // stock stops it short of the middle.
-  if (centreAxis !== null && out.length > 0) {
+  if (out.length > 0) for (const axis of centreAxes) {
     const placed = out.map(realPlaced)
-    const bb = ringsBBox(placed.flat())!
-    const move = centreAxis === 0
+    const bb = ringsBBox(placed.flat())
+    if (!bb) break
+    const move = axis === 0
       ? (params.sheetWidthMM - bb.minX - bb.maxX) / 2
       : (params.sheetHeightMM - bb.minY - bb.maxY) / 2
-    const t = clearShift(placed, params.obstacles ?? [], params.spacingMM, centreAxis, move)
-    for (const p of out) { if (centreAxis === 0) p.dx += t; else p.dy += t }
+    const t = clearShift(placed, params.obstacles ?? [], params.spacingMM, axis, move)
+    for (const p of out) { if (axis === 0) p.dx += t; else p.dy += t }
   }
 
   // ── Parking ────────────────────────────────────────────────────────────────

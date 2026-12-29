@@ -57,7 +57,7 @@ export interface NestFormState {
   rotation: RotOption
   /** 'left' = in columns, 'bottom' = in rows. */
   packFrom: 'left' | 'bottom'
-  /** The corner of the stock the nest starts in, or the edge it stands centred on. */
+  /** The corner of the stock the nest starts in, the edge it stands centred on, or 'centre'. */
   packStart: PackStart
   useHoles: boolean
   avoidOthers: boolean
