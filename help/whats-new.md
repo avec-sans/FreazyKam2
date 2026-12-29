@@ -4,7 +4,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
-- **Nest** can pack from all four edges: **Pack From** has **Right** and **Top** beside **Left** and **Bottom**.
+- **Nest** can start in any corner of the stock. **Pack From** is now a picture of the board: click the corner for the first part, then pick **Horizontal** or **Vertical**. It shows how the board fills and where the offcut stays.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).

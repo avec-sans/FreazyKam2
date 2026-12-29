@@ -405,7 +405,8 @@ export const TOOLS: ToolDef[] = [
     inputSchema: input({
       ids: ids(), spacingMM: num(undefined, { minimum: 0 }), marginMM: num(undefined, { minimum: 0 }),
       rotation: oneOf(['none', '90', '45', '15'], 'How finely parts may be turned; none keeps the grain'),
-      packFrom: oneOf(['left', 'right', 'bottom', 'top']), useHoles: bool('Put small parts inside the holes of big ones'),
+      packFrom: oneOf(['left', 'bottom'], 'left = in columns, bottom = in rows'),
+      packCorner: oneOf(['bottom-left', 'bottom-right', 'top-left', 'top-right'], 'The corner the first part goes in'), useHoles: bool('Put small parts inside the holes of big ones'),
       avoidOthers: bool(), multiSheet: bool(), fillStock: bool(), fillCount: int(undefined, { minimum: 0 }),
       copyToolpaths: bool(), sharedLines: bool(), sharedToolId: str('The end mill whose diameter is the gap, with sharedLines'),
     }, ['ids']),
