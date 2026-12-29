@@ -5,6 +5,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 ## December 29, 2026
 
 - **Nest** can take the gap between parts **From Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
+- After nesting, the form says when a tab is cut away by the part next to it, and offers **Place Holding Strips**. Such a tab no longer counts as holding the part, in the project settings and the export check.
 - **Nest** is also under **Job** in the **CAM** half of the tool list.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
 
