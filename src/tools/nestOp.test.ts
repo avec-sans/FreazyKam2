@@ -211,6 +211,8 @@ describe('nest', () => {
     close(at('right', 'left').box, [165, 29, 195, 131])
     close(at('left', 'bottom').box, [5, 65, 107, 95])
     close(at('right', 'bottom').box, [93, 65, 195, 95])
+    close(at('centre', 'bottom').box, [49, 65, 151, 95])
+    close(at('centre', 'left').box, [85, 29, 115, 131])
     // A block from x = 130 on: the row gets as near the middle as the gap to it allows.
     const block = rect(130, 0, 40, 40)
     const held = at('bottom', 'bottom', [[block]])
