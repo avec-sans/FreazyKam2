@@ -18,7 +18,7 @@ import { useTabStore } from '../store/tabStore'
 import { rebatchTabs } from '../store/copyPaths'
 import { uid } from '../uid'
 import { runInWorkerFor } from '../workers/workerClient'
-import type { FillParams, PathDefinition, NestStamp } from '../importers/svgImporter'
+import type { FillParams, PackStart, PathDefinition, NestStamp } from '../importers/svgImporter'
 
 /** The worker key a nest runs under — what its Stop button cancels (see cancelWork). */
 export const NEST_JOB = 'nest'
@@ -55,7 +55,10 @@ export interface NestFormState {
   spacingMM: number
   marginMM: number
   rotation: RotOption
+  /** 'left' = in columns, 'bottom' = in rows. */
   packFrom: 'left' | 'bottom'
+  /** The corner of the stock the nest starts in, the edge it stands centred on, or 'centre'. */
+  packStart: PackStart
   useHoles: boolean
   avoidOthers: boolean
   /** Carry what will not fit onto more sheets of the same stock, beside and below it. */
@@ -75,10 +78,18 @@ export interface NestFormState {
 }
 
 export const NEST_DEFAULTS: NestFormState = {
-  spacingMM: 3, marginMM: 3, rotation: '90', packFrom: 'left', useHoles: false,
+  spacingMM: 3, marginMM: 3, rotation: '90', packFrom: 'left', packStart: 'bottom-left', useHoles: false,
   avoidOthers: true, multiSheet: true, fillStock: false, fillCount: 0, copyToolpaths: true, sharedLines: false, sharedToolId: '',
   gapFromToolpaths: false,
 }
+
+/** Where the gap between parts comes from: typed, one cutter's width, or the parts' own toolpaths. */
+export type GapSource = 'set' | 'cutter' | 'toolpaths'
+export const gapSourceOf = (f: Pick<NestFormState, 'sharedLines' | 'gapFromToolpaths'>): GapSource =>
+  f.sharedLines ? 'cutter' : f.gapFromToolpaths ? 'toolpaths' : 'set'
+/** `gapSourceOf` the other way round: the two settings a choice is stored as, never both on. */
+export const gapSettings = (source: GapSource): Pick<NestFormState, 'sharedLines' | 'gapFromToolpaths'> =>
+  ({ sharedLines: source === 'cutter', gapFromToolpaths: source === 'toolpaths' })
 
 export interface NestReport {
   placed: number
@@ -224,7 +235,7 @@ export async function runNest(input: NestRunInput): Promise<NestOutcome> {
     // Exactly that far apart, so neighbours' cuts run down one line.
     ...(sharing || fromToolpaths ? { snapGapMM: gapMM } : {}),
     rotationStepDeg: ROT_STEP[rotation],
-    packFrom: form.packFrom,
+    packFrom: form.packFrom, packStart: form.packStart,
     useHoles: form.useHoles,
     obstacles,
     fill: filling,
@@ -271,7 +282,7 @@ export async function runNest(input: NestRunInput): Promise<NestOutcome> {
   // from it. An edit keeps the id, so the chip stays where it was.
   const fillParamsNow: FillParams = {
     count: form.fillCount, spacingMM: form.spacingMM, marginMM: form.marginMM,
-    rotationStepDeg: ROT_STEP[rotation], packFrom: form.packFrom, useHoles: form.useHoles,
+    rotationStepDeg: ROT_STEP[rotation], packFrom: form.packFrom, packStart: form.packStart, useHoles: form.useHoles,
     avoidOthers: form.avoidOthers, copyToolpaths: form.copyToolpaths,
     ...(sharing ? { sharedToolId: sharedTool!.id } : {}),
     ...(fromToolpaths ? { gapFromToolpaths: true } : {}),
@@ -287,7 +298,7 @@ export async function runNest(input: NestRunInput): Promise<NestOutcome> {
   const stamp: NestStamp | undefined = filling ? undefined : {
     id: nestIdFor(paths, nestedIds) ?? uid('nest'),
     spacingMM: form.spacingMM, marginMM: form.marginMM, rotationStepDeg: ROT_STEP[rotation],
-    packFrom: form.packFrom, useHoles: form.useHoles, avoidOthers: form.avoidOthers, multiSheet: form.multiSheet,
+    packFrom: form.packFrom, packStart: form.packStart, useHoles: form.useHoles, avoidOthers: form.avoidOthers, multiSheet: form.multiSheet,
     ...(sharing ? { sharedToolId: sharedTool!.id } : {}),
     ...(fromToolpaths ? { gapFromToolpaths: true } : {}),
   }

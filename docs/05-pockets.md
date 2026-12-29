@@ -43,7 +43,7 @@ Other fields:
   without lifting, to take off what the tool's flex left on the first. Not on a centerline
   cut, which has no wall. With **Optimize Path**, the joined toolpaths are the depth passes, and
   each part then gets a finishing lap of its own. Nest the parts with
-  [Gap: From Toolpaths](09-nesting.md#a-gap-from-the-toolpaths), so there is room for it.
+  [Gap: Toolpaths](09-nesting.md#a-gap-from-the-toolpaths), so there is room for it.
 - **Ramp in** enters each pass on a slope instead of plunging. Leave it on unless you
   have a reason.
 - **Direction** — climb for a clean edge on a rigid enough machine, conventional if the

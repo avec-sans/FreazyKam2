@@ -4,6 +4,10 @@ Newest first. The date at the bottom right of the app is the version you have.
 
 ## December 29, 2026
 
+- An outside **Profile** rolls the cutter round a sharp point of the part instead of swinging out past it. The point stays as sharp, and the cut no longer runs into the part next to it on a tight nest. **Optimize Path** does this where another part is in the way. Generate existing toolpaths again to get it.
+- The panels no longer jump sideways when a scrollbar appears or goes.
+- **Nest** can start in any corner of the stock, or stand centred on an edge or in the middle. **Pack From** is now a picture of the board: click a corner, an edge or the middle, then pick **Horizontal** or **Vertical**. It shows how the board fills and where the offcut stays.
+- Works in Safari from version 15.4, so on iPads that stop at iPadOS 15 too. It needed 16.4. A browser that is too old now says so, instead of asking you to reload.
 - On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room. The tools start as a list there; **Tiles** is one click away, and is remembered apart from your choice on a wide window.
 - In a narrow window, units, the assistant, the theme and help are in the **…** menu at the top right, and **Export** always fits.
 - **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
@@ -15,11 +19,15 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
 - Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).
 - Machine step: a sound when a job is done, and another when it stops early. The **bell** on the **Job** card turns it off.
-- **Nest** can take the gap between parts **From Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
+- Fixed: with a tool-change block that parks the tool, a finish that started right where roughing ended could come down at a slant through the stock. It now goes back over the start point first.
+- An emulator to practise the **Machine** step on, with no machine. See [Practise without a machine](how-to/practise-on-the-emulator.md).
+- **Nest** can take the gap between parts from their **Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. It is one **Gap** choice now: **Set**, **Cutter** (which was **Shared lines**) or **Toolpaths**. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
 - After nesting, the form says when a tab is cut away by the part next to it, and offers **Place Holding Strips**. Such a tab no longer counts as holding the part, in the project settings and the export check.
 - **Nest** is also under **Job** in the **CAM** half of the tool list.
 - **Profile** → **Optimize Path** can have a **Finishing Pass**. The line between two parts is roughed once, then each part gets a finishing lap of its own.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
+- **Nest** packs tighter when parts may turn: it no longer stands a part on its point where lying flat takes less of the board.
+- Tabs and holding strips keep off rounded corners too, up to a 10 mm radius. Apply them again to move the ones you have.
 
 ## December 28, 2026
 
@@ -62,6 +70,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Desktop app**, from the next version: the top bar is the window's title bar, and drags it. The window opens where you left it, and dialogs and window buttons follow the light or dark theme.
 - Desktop app: a real menu bar, with File, Edit, View and Workshop as in the app. On Windows and Linux it stays hidden, as the top bar has the same menus.
 - Desktop app: double-click a `.fkam` or `.fkset` to open it. **Save** writes to the open file, **Save as…** to a new one, and the File menu lists recent projects.
+- Desktop app: `.fkam` and `.fkset` files have their own icons. (Not with the Linux AppImage.)
 - Desktop app: closing with unsaved work asks whether to save it, and after a crash your work comes back.
 - Desktop app on Linux: packages for Debian and Ubuntu (`.deb`) and Fedora and openSUSE (`.rpm`), beside the AppImage.
 - Desktop app: connecting an AI assistant no longer needs Node.js. The server comes with the app, and the **AI assistant (MCP)** dialog has the lines to copy. (Not in the Linux AppImage.)

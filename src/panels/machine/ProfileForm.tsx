@@ -55,7 +55,7 @@ interface ProfileFormState {
 
 const OPTIMIZE_HELP = `One operation for the whole sheet. The cuts are joined into as few continuous toolpaths as possible, carrying straight on through junctions so the machine need not slow for a corner, and the tool stays down in kerf already cut instead of lifting.
 
-Where two parts stand exactly one cutter apart (Nest with Shared Lines) the line between them is cut once. With a Finishing Pass they must stand further apart: nest with Gap From Toolpaths. Each part then gets a finishing lap of its own. Corner rounding is off.`
+Where two parts stand exactly one cutter apart (Nest with Gap: Cutter) the line between them is cut once. With a Finishing Pass they must stand further apart: nest with Gap: Toolpaths. Each part then gets a finishing lap of its own. Corner rounding is off.`
 
 const BRIDGE_HELP = `May cut straight across a gap between two parts, up to the distance set, when that joins two toolpaths and saves time. Never closer to a part than its own cut, never through a tab, never out into free stock.
 

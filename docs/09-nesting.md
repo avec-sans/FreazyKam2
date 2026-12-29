@@ -34,12 +34,11 @@ ticked, carried onto another sheet of the same stock. See
 
 | Setting | What it does |
 |---|---|
-| **Shared lines** | Place parts exactly one cutter apart, so neighbours share a cut. Pick the end mill; then cut the sheet with Profile's **Optimize Path** |
-| **Gap** | **Set** a gap yourself, or take it **From Toolpaths**. Shown when a part has an outside cut. See [A gap from the toolpaths](#a-gap-from-the-toolpaths) |
+| **Gap** | Where the space between parts comes from. **Set**: type it. **Cutter**: exactly one cutter, for parts without toolpaths yet; pick the end mill, then cut the sheet with Profile's **Optimize Path**. **Toolpaths**: what the parts' own cuts need, see [A gap from the toolpaths](#a-gap-from-the-toolpaths) |
 | **Part Gap** | Space between parts. At minimum, leave room for the cutter plus tabs |
 | **Edge Margin** | Space kept clear at the edge of the stock — for clamps, and for the fact that the edge of a board is rarely straight |
 | **Rotation Step** | How freely parts may be turned |
-| **Pack From** | Which edge parts pile against, and therefore what shape the offcut is |
+| **Pack From** | The corner the first part goes in, the edge the parts stand centred on or the middle, and the direction the board fills, and so where the offcut is and what shape it has |
 | **Fill stock with copies** | Repeat a single part — as many as fit, or a set number — and optionally copy its toolpaths and tabs to every copy |
 | **Nest inside holes** | Let small parts sit in the holes of larger ones |
 | **Avoid other paths** | Treat unselected paths as ground already taken |
@@ -47,7 +46,7 @@ ticked, carried onto another sheet of the same stock. See
 
 ### A gap from the toolpaths
 
-Once the parts have their outside profiles, **Gap: From Toolpaths** works out the space between them:
+Once the parts have their outside profiles, **Gap: Toolpaths** works out the space between them:
 
 > cutter diameter + 2 × (stock allowance + finishing pass)
 
@@ -61,7 +60,7 @@ because there are two walls.
 - **With Optimize Path**, the line between two neighbours is roughed once, and each part then gets
   its own finishing lap. Hold the parts with tabs or strips: the depth passes have cut them free
   by the time the finishing laps run.
-- **Shared lines** does the same for parts that have no toolpaths yet, from the cutter's width alone.
+- **Gap: Cutter**, which was **Shared lines**, does the same for parts that have no toolpaths yet, from the cutter's width alone.
   It leaves no room for an allowance or a finishing pass.
 
 Change the tool, the allowance or the finishing pass, and nest again.
@@ -84,11 +83,16 @@ not to use 15°; on anything where the grain shows, use **None** and accept the 
 
 ### Pack From decides the shape of the offcut
 
-Both options waste the same *area*. They differ in what shape it's in, and that is what
-decides whether it's stock or scrap:
+Click a corner of the little board to say where the first part goes, the middle of an edge to
+centre the parts on it, or the middle of the board, then pick a direction. The picture shows how the board fills. Every choice wastes the same *area*: what differs is the
+shape of the offcut and where it is, and that is what decides whether it's stock or scrap:
 
-- **Left Edge** — the offcut is a **full-height strip off the end of the board**.
-- **Bottom Edge** — the offcut is a **full-width band along the top**.
+![The Pack From picker four times: rows from the bottom left, columns from the top right, rows centred on the bottom edge, and rows in the middle](images/09-pack-from.png)
+
+- **Vertical** — columns, and the offcut is a **full-height strip** on the side away from the
+  corner.
+- **Horizontal** — rows, and the offcut is a **full-width band** on the side away from the
+  corner.
 
 Pick whichever leaves a piece you'd actually use. A long narrow strip is useful for rails
 and edging; a wide shallow band suits panels.
