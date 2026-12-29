@@ -87,6 +87,8 @@ Click a corner of the little board to say where the first part goes, the middle 
 centre the parts on it, or the middle of the board, then pick a direction. The picture shows how the board fills. Every choice wastes the same *area*: what differs is the
 shape of the offcut and where it is, and that is what decides whether it's stock or scrap:
 
+![The Pack From picker four times: rows from the bottom left, columns from the top right, rows centred on the bottom edge, and rows in the middle](images/09-pack-from.png)
+
 - **Vertical** — columns, and the offcut is a **full-height strip** on the side away from the
   corner.
 - **Horizontal** — rows, and the offcut is a **full-width band** on the side away from the
