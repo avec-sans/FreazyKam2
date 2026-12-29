@@ -201,8 +201,8 @@ export type PathDefinition = { id: string } & (
   | { kind: 'revolve'; sourceId: string; axisMM: number; across: boolean }
 )
 
-/** The corner of the stock a nest starts in. */
-export type PackCorner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
+/** Where on the stock a nest starts: in a corner, or against an edge and centred along it. */
+export type PackStart = 'bottom-left' | 'bottom' | 'bottom-right' | 'left' | 'right' | 'top-left' | 'top' | 'top-right'
 
 /** The settings a plain nest was run with — what its chip reopens the form on. */
 export interface NestStamp {
@@ -213,8 +213,8 @@ export interface NestStamp {
   rotationStepDeg: number
   /** 'left' = in columns, 'bottom' = in rows. */
   packFrom: 'left' | 'bottom'
-  /** Where the first part goes. Absent = bottom left. */
-  packCorner?: PackCorner
+  /** The corner or edge the nest starts at. Absent = bottom left. */
+  packStart?: PackStart
   useHoles: boolean
   avoidOthers: boolean
   multiSheet: boolean
@@ -234,8 +234,8 @@ export interface FillParams {
   rotationStepDeg: number
   /** 'left' = in columns, 'bottom' = in rows. */
   packFrom: 'left' | 'bottom'
-  /** Where the first part goes. Absent = bottom left. */
-  packCorner?: PackCorner
+  /** The corner or edge the nest starts at. Absent = bottom left. */
+  packStart?: PackStart
   useHoles: boolean
   avoidOthers: boolean
   /** The end mill whose diameter is the gap, when parts share cut lines. */
