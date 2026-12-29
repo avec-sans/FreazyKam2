@@ -16,9 +16,9 @@ const isTop = (c: PackCorner) => c.startsWith('top')
 
 /** What the choice does and leaves over, in a sentence each. */
 export function packFromText(from: PackFrom, corner: PackCorner): string {
-  return from === 'bottom'
-    ? `Rows along the ${isTop(corner) ? 'top' : 'bottom'}, from the ${isRight(corner) ? 'right' : 'left'}. The offcut is a full-width band at the ${isTop(corner) ? 'bottom' : 'top'}.`
-    : `Columns along the ${isRight(corner) ? 'right' : 'left'}, from the ${isTop(corner) ? 'top' : 'bottom'}. The offcut is a full-height strip on the ${isRight(corner) ? 'left' : 'right'}.`
+  return from === 'left'
+    ? `Columns along the ${isRight(corner) ? 'right' : 'left'}, from the ${isTop(corner) ? 'top' : 'bottom'}. The offcut is a strip on the ${isRight(corner) ? 'left' : 'right'}.`
+    : `Rows along the ${isTop(corner) ? 'top' : 'bottom'}, from the ${isRight(corner) ? 'right' : 'left'}. The offcut is a band at the ${isTop(corner) ? 'bottom' : 'top'}.`
 }
 
 // The parts of the picture as fractions of the board, packed in rows from the bottom left, in
@@ -28,7 +28,7 @@ const PARTS = [
   [0, 0.27, 0.46, 0.24], [0.46, 0.27, 0.26, 0.24],
 ] as const
 
-const BOX_W = 104, BOX_H = 84
+const BOX_W = 102, BOX_H = 82
 
 export function PackFromPicker({ from, corner, widthMM, heightMM, onChange }: {
   from: PackFrom
@@ -49,10 +49,10 @@ export function PackFromPicker({ from, corner, widthMM, heightMM, onChange }: {
     <div>
       <div className="block text-section uppercase text-tertiary mb-1">Pack From</div>
       <div className="flex items-center gap-3">
-        <div role="group" aria-label="Start corner" className="flex-shrink-0 flex items-center justify-center" style={{ width: BOX_W }}>
-          <div className="relative rounded-[3px] bg-app border border-strong box-content overflow-hidden" style={{ width: w, height: h }}>
+        <div role="group" aria-label="Start corner" className="flex-shrink-0 flex items-center" style={{ width: BOX_W + 2 }}>
+          <div className="relative flex-shrink-0 rounded-[3px] bg-app border border-strong box-content overflow-hidden" style={{ width: w, height: h }}>
             {PARTS.map(([along, across, size, depth], i) => {
-              const [x, y, pw, ph] = from === 'bottom' ? [along, across, size, depth] : [across, along, depth, size]
+              const [x, y, pw, ph] = from === 'left' ? [across, along, depth, size] : [along, across, size, depth]
               return (
                 <span key={i} aria-hidden className={`absolute rounded-[2px] transition-all duration-200 motion-reduce:transition-none ${i === 0 ? 'bg-tint-select-fg' : 'bg-tint-select-fg/30'}`}
                   style={{
