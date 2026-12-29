@@ -5,6 +5,7 @@ Newest first. The date at the bottom right of the app is the version you have.
 ## December 29, 2026
 
 - **Nest** can take the gap between parts **From Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
+- **Nest** is also under **Job** in the **CAM** half of the tool list.
 - **Align** → **Distribute** has the same gap, under **Toolpaths**.
 
 ## December 28, 2026
