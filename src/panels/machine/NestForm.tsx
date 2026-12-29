@@ -57,7 +57,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     && selection.every((p) => p.nest?.id === selection[0].nest!.id) ? selection[0].nest : undefined
   const fromStamp = (base: NestFormState, n: NonNullable<typeof stamp>): NestFormState => ({
     ...base, fillStock: false, spacingMM: n.spacingMM, marginMM: n.marginMM, rotation: rotOptionOf(n.rotationStepDeg),
-    packFrom: n.packFrom, packCorner: n.packCorner ?? 'bottom-left', useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
+    packFrom: n.packFrom, packStart: n.packStart ?? 'bottom-left', useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
     sharedLines: !!n.sharedToolId, sharedToolId: n.sharedToolId ?? base.sharedToolId,
   })
   const [form, setForm] = useState<NestFormState>(() => {
@@ -67,7 +67,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     const p = fillParams.params
     return {
       ...base, fillStock: true, fillCount: p.count, spacingMM: p.spacingMM, marginMM: p.marginMM,
-      rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, packCorner: p.packCorner ?? 'bottom-left', useHoles: p.useHoles,
+      rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, packStart: p.packStart ?? 'bottom-left', useHoles: p.useHoles,
       avoidOthers: p.avoidOthers, sharedLines: !!p.sharedToolId, sharedToolId: p.sharedToolId ?? base.sharedToolId,
       copyToolpaths: p.copyToolpaths,
     }
@@ -211,8 +211,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         </p>
       </div>
 
-      <PackFromPicker from={form.packFrom} corner={form.packCorner} widthMM={widthMM} heightMM={heightMM}
-        onChange={(packFrom, packCorner) => setForm((f) => ({ ...f, packFrom, packCorner }))} />
+      <PackFromPicker from={form.packFrom} start={form.packStart} widthMM={widthMM} heightMM={heightMM}
+        onChange={(packFrom, packStart) => setForm((f) => ({ ...f, packFrom, packStart }))} />
 
       {canFill && (
         <div>
