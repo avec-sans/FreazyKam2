@@ -2,6 +2,11 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 29, 2026
+
+- **Nest** can take the gap between parts **From Toolpaths**: the cutter's width, plus the stock allowance and the finishing pass on both walls. See [Nest parts](how-to/nest-parts.md#take-the-gap-from-the-toolpaths).
+- **Align** → **Distribute** has the same gap, under **Toolpaths**.
+
 ## December 28, 2026
 
 - An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
