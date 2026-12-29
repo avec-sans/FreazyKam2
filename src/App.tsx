@@ -27,6 +27,7 @@ import { usePostProcessorStore } from './store/postProcessorStore'
 import { activeSpindleReversed, opsWithSpindleHand } from './cam/spindleHand'
 import { usePathsStore } from './store/pathsStore'
 import { requestNewProject, clearDocumentStock, reloadWouldLoseWork } from './io/projectLoad'
+import { installBackGuard, leavingByChoice } from './io/backGuard'
 import { triggerProjectSave, triggerProjectSaveAs } from './io/fileSystem'
 import { openProjectFile } from './io/openFile'
 import { connectDocument } from './desktop/document'
@@ -64,6 +65,10 @@ import { matchShortcut } from './shortcuts'
 import { ContextMenuHost } from './ui/contextMenu'
 import { dialogOpen, modalOpen } from './ui/layers'
 import { stepProgram } from './design/stepProgram'
+import { usePanelFold } from './design/panelRoom'
+import { installWakeLock } from './machine/wakeLock'
+import { isPhone } from './util/phone'
+import { PhoneMachine, PhoneNotice } from './components/PhoneNotice'
 import { CommandPalette, togglePalette } from './components/CommandPalette'
 import { setActiveTheme } from './colors'
 
@@ -94,7 +99,7 @@ function MainWorkspace() {
           </Suspense>
         )}
         {step === 'simulate' && <SimViewBar />}
-        {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}><MachineControlPanel /></div>}
+        {step === 'machine' && <div className="contents" {...helpAttr('machine-tab')}>{isPhone() ? <PhoneMachine /> : <MachineControlPanel />}</div>}
       </div>
     </main>
   )
@@ -106,14 +111,14 @@ function MainWorkspace() {
 function LeftColumn() {
   const step = useUIStore((s) => s.step)
   const hasGcode = useSimStore((s) => !!s.gcode)
-  const folded = useUIStore((s) => s.simGcodeCollapsed)
+  const { folded, setFolded: fold } = usePanelFold('left')
   const column = 'flex-shrink-0 flex flex-col bg-panel border-r border-subtle min-h-0 overflow-hidden'
+  if (step === 'machine' && isPhone()) return null
   if (step === 'machine') return <aside className={`w-[280px] xl:w-[320px] ${column}`} aria-label="Machine and job"><SdCardPanel /></aside>
   if (step === 'simulate') {
     if (!hasGcode) return null
-    const fold = useUIStore.getState().setSimGcodeCollapsed
     return folded ? (
-      <aside className={`w-[48px] items-center pt-2.5 gap-1 ${column}`} aria-label="G-code (folded)">
+      <aside className={`w-12 items-center pt-2.5 gap-1 ${column}`} aria-label="G-code (folded)">
         <IconButton label="Show the G-code" size={28} onClick={() => fold(false)}><PanelLeftOpen size={16} /></IconButton>
         <span className="w-6 h-px bg-default my-1" />
         <IconButton label="G-code" size={36} onClick={() => fold(false)}><FileCode size={18} /></IconButton>
@@ -365,6 +370,11 @@ function useWorkshopSync() {
   }, [])
 }
 
+// The screen stays on while a job runs — see machine/wakeLock.ts.
+function useWakeLock() {
+  useEffect(() => installWakeLock(), [])
+}
+
 // While the simulator is up, keep it in step with the program — see sim/simAutoReload.ts.
 function useSimAutoReload() {
   useEffect(() => installSimAutoReload(), [])
@@ -445,18 +455,20 @@ function useAutosave() {
 // ASK BEFORE A RELOAD THROWS THE UNDO HISTORY AWAY. The drawing survives a reload (the
 // autosave, or the file it was saved to) but the history does not, and a reload is easy to
 // hit by mistake. The browser shows its own "Leave site?" dialog — a page can ask for it,
-// not word it — and only once the user has interacted with the page. It also asks on
+// not word it — and only once the user has interacted with the page. Back is caught before it
+// comes to that, and asks in our own (io/backGuard). It also asks on
 // closing the tab, and on the dev server's full reload, which loses the history just the
 // same. A tab DISCARD fires no beforeunload, which is what the autosave is for.
 function useLeaveGuard() {
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!reloadWouldLoseWork()) return
+      if (leavingByChoice() || !reloadWouldLoseWork()) return
       e.preventDefault()
       e.returnValue = ''
     }
     window.addEventListener('beforeunload', onBeforeUnload)
-    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+    const offBack = installBackGuard()
+    return () => { offBack(); window.removeEventListener('beforeunload', onBeforeUnload) }
   }, [])
 }
 
@@ -490,6 +502,7 @@ export default function App() {
   useSpindleHandSync()
   useWorkshopSync()
   useSimAutoReload()
+  useWakeLock()
   useRegistrationSync()
   usePathClipboard()
   useAutosave()
@@ -504,7 +517,7 @@ export default function App() {
     if (activeTool === 'gear') loadFont(SINGLE_LINE_FONT_FAMILY)
   }, [activeTool])
   return (
-    <div className="h-screen w-screen flex flex-col bg-app text-primary overflow-hidden">
+    <div className="h-dvh w-screen flex flex-col bg-app text-primary overflow-hidden">
       <TopBar />
       <UpdateBar />
       <div className="flex flex-1 overflow-hidden">
@@ -516,6 +529,7 @@ export default function App() {
       <Sheets />
       <SaveDialog />
       <OpenedSettingsDialog />
+      <PhoneNotice />
       <HelpMode />
       {/* Floats over everything and takes no focus — it is a readout being
           watched while a spinner is held down, not a dialog. */}

@@ -2,12 +2,28 @@
 
 Newest first. The date at the bottom right of the app is the version you have.
 
+## December 29, 2026
+
+- On a tablet or in a narrow window, one side panel is open at a time and the other folds to a strip, so the drawing keeps its room. The tools start as a list there; **Tiles** is one click away, and is remembered apart from your choice on a wide window.
+- In a narrow window, units, the assistant, the theme and help are in the **…** menu at the top right, and **Export** always fits.
+- **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
+- On a touch screen, buttons, rows and fields are bigger. What a mouse finds by hovering is always there, or under **⋯** on the row.
+- In **Program**, drag an operation by its grip with a finger. Anywhere else on the list, a finger scrolls.
+- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https.
+- On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
+- Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
+- Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
+- Machine step: click the X, Y or Z position to type one. **Set** makes the spot where the tool stands that number, **Go** moves the axis there. See [Type a position](reference/machine-tab.md#type-a-position).
+- Machine step: a sound when a job is done, and another when it stops early. The **bell** on the **Job** card turns it off.
+
 ## December 28, 2026
 
-- An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
-- An STL on a flat board can be stood another way up: select it, and pick **Model axis facing up** in Properties. See [Turn a model the right way up](how-to/import-a-file.md#turn-a-model-the-right-way-up).
-- In the Program list, the roughing row of a **3D Profile** or **Rotary Carve** has a delete button too. It deletes both passes, as the one on the finishing row does.
-- **Rotary Carve** generates about five to ten times faster.
+- **More than one machine:** **Workshop → Machines**, which was Machine profile, lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings, and an icon you choose. The **Machine** step and Search can switch too.
+- With more than one machine, **Project settings** has the **Machine** beside the project's name. A project remembers which one it is for. Opened with another machine in use, it says so there and in the export check, and offers to switch. It never switches by itself.
+- **Workshop → Export all settings…** and **Import settings…** save and load everything this browser keeps, as a backup or for another computer. They were under Settings File in the machine profile.
+- A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export this machine…** (was Export machine only), which now includes the post-processor when it is your own.
+- **Workshop → Machines** has **Import** and **Export machines**. The spindles and post-processors of your own that they run on go along. Controller addresses and probe settings do not.
+- **Machines** has the controller's address, a host name such as `fluidnc.local` or an IP address.
 - The **Text** tool has some fifty fonts, in groups: stencil, sans, serif, script, display, mono and engraving. Search the list by name or by kind. They are part of the app, so they work offline and nothing is fetched from a font service.
 - **Add font…** at the foot of the font list adds a TTF, OTF or WOFF file of your own. It stays in your browser: the project holds the letters as drawn, not the font.
 - **From this computer…**, below it, takes a font installed on your computer. Chrome, Edge and the desktop app can do this, after asking for permission.
@@ -15,12 +31,11 @@ Newest first. The date at the bottom right of the app is the version you have.
 - Comic Sans MS, Courier New Bold and Times New Roman are gone, as their license does not allow us to pass them on. Text made with them stays as it is until you edit it. It is then redrawn in Comic Neue, Cousine Bold or Tinos.
 - Fixed: where two letters of a text overlapped, the overlap was cut as a hole. They are now one outline.
 - Fixed: resizing a text whose font was not loaded could redraw it in Roboto, or empty it.
-- **More than one machine:** **Workshop → Machines**, which was Machine profile, lists your machines. Add, duplicate or delete them, and click one to use it. Each has its own limits, spindle, motion, post-processor, controller address and probe settings, and an icon you choose. The **Machine** step and Search can switch too.
-- With more than one machine, **Project settings** has the **Machine** beside the project's name. A project remembers which one it is for. Opened with another machine in use, it says so there and in the export check, and offers to switch. It never switches by itself.
-- **Workshop → Export all settings…** and **Import settings…** save and load everything this browser keeps, as a backup or for another computer. They were under Settings File in the machine profile.
-- A settings file holds all your machines. Importing one adds its machines beside yours, also from **Export this machine…** (was Export machine only), which now includes the post-processor when it is your own.
-- **Workshop → Machines** has **Import** and **Export machines**. The spindles and post-processors of your own that they run on go along. Controller addresses and probe settings do not.
-- **Machines** has the controller's address, a host name such as `fluidnc.local` or an IP address.
+- An imported file lands on the work zero, not in the middle of the stock. The next one goes beside it, 10 mm away, and onto a new sheet when the stock is full. See [Import a drawing or model](how-to/import-a-file.md).
+- An STL on a flat board can be stood another way up: select it, and pick **Model axis facing up** in Properties. See [Turn a model the right way up](how-to/import-a-file.md#turn-a-model-the-right-way-up).
+- In the Program list, the roughing row of a **3D Profile** or **Rotary Carve** has a delete button too. It deletes both passes, as the one on the finishing row does.
+- The browser's **Back** button, or a swipe back, asks before it leaves, and offers to save first. It was the browser's own "Leave site?".
+- **Rotary Carve** generates about five to ten times faster.
 
 ## December 27, 2026
 

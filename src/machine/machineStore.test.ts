@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { HttpRequest, HttpResponse, RelayHandlers } from './relayClient'
 
 vi.mock('../cam/regenerate')
+const played = vi.hoisted(() => [] as string[])
+vi.mock('./jobSound', () => ({ playJobSound: (end: string) => { played.push(end) }, unlockSound: () => {} }))
 
 // THE CONTROLLER, FAKED AT THE RELAY. The store talks to a RelayLink; this one answers
 // as FluidNC does over the relay — [ESP800] names the socket port, commands answer "ok",
@@ -352,6 +354,40 @@ describe('jogging and Go to', () => {
   })
 })
 
+describe('typing a position', () => {
+  it('Set makes the spot that number and ticks the axis, moving nothing', async () => {
+    await connect('100.000,0.000,0.000')
+    store().setWork('x', 3.175); await flush()
+    expect(sent()).toEqual(['G10 L20 P0 X3.175'])
+    expect(store().zeroed).toEqual({ x: true, y: false, z: false })
+  })
+  it('a Set on a homed axis comes back when re-homing finds its offset unchanged', async () => {
+    await connect('100.000,0.000,0.000')
+    const home = (wcoX: string) => { store().home('x'); report('<Home|MPos:0,0,0|FS:0,0>'); report(`<Idle|MPos:100.000,0.000,0.000|FS:0,0|WCO:${wcoX},0.000,0.000>`) }
+    home('0.000')
+    store().setWork('x', 3); await flush()
+    report('<Alarm|MPos:100.000,0.000,0.000|FS:0,0>')
+    expect(store().zeroed.x).toBe(false)
+    home('97.000')
+    expect(store().zeroed.x).toBe(true)
+  })
+  it('Go moves that axis alone, up to the safe height first', async () => {
+    await connect('0.000,0.000,1.000'); useMachineStore.setState({ zeroed: { x: true, y: false, z: true } })
+    await store().goToAxis('x', -20)
+    expect(sent()).toEqual(['$J=G90 G21 Z5 F300', '$J=G90 G21 X-20 F1000'])
+    await store().goToAxis('z', 2)
+    expect(sent()).toEqual(['$J=G90 G21 Z2 F300'])
+  })
+  it('Go does nothing on an axis that is not zeroed, nor while moving', async () => {
+    await connect()
+    await store().goToAxis('y', 5)
+    useMachineStore.setState({ zeroed: { x: true, y: true, z: true } })
+    report('<Jog|MPos:0.000,0.000,0.000|FS:500,0>')
+    await store().goToAxis('y', 5); store().setWork('y', 5); await flush()
+    expect(sent()).toEqual([])
+  })
+})
+
 describe('homing', () => {
   it('a homing cycle that ends Idle asks for the axes to be zeroed — homing alone zeroes nothing', async () => {
     await connect()
@@ -474,6 +510,34 @@ describe('running a job', () => {
   })
 })
 
+describe('the sound when a job ends', () => {
+  const run = () => report('<Run|MPos:0.000,0.000,0.000|FS:500,0|SD:10.00,/a.nc>')
+  const idle = () => report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>')
+  beforeEach(() => { played.length = 0 })
+
+  it('tells done from stopped early', async () => {
+    await connect(); run(); idle()
+    expect(played).toEqual(['finished'])
+    run(); report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>')
+    expect(played).toEqual(['finished', 'interrupted'])
+  })
+  it('is silent when turned off', async () => {
+    await connect(); store().setJobSound(false); run(); idle()
+    expect(played).toEqual([])
+  })
+  it('is silent for a job the user stopped or cancelled, and for a Disconnect', async () => {
+    await connect(); run(); store().softReset(); report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>')
+    idle(); run(); report('<Hold:0|MPos:0.000,0.000,0.000|FS:0,0>'); store().cancelJob(); idle()
+    run(); store().disconnect(); await flush()
+    expect(played).toEqual([])
+  })
+  it('sounds when the connection is given up while a job runs', async () => {
+    await connect(); run()
+    link().handlers.onClosed!()
+    expect(played).toEqual(['interrupted'])
+  })
+})
+
 describe('stopping and cancelling', () => {
   it('STOP is a feed hold while running — decelerates and keeps position, no alarm', async () => {
     await connect()
@@ -508,6 +572,62 @@ describe('stopping and cancelling', () => {
     report('<Alarm|MPos:0.000,0.000,-3.000|FS:0,0>')
     await flush()
     expect(sent()).toEqual([])
+  })
+})
+
+describe('why the machine stands still', () => {
+  const run = () => report('<Run|MPos:0.000,0.000,0.000|FS:500,0|SD:10.00,/a.nc>')
+  const hold = () => report('<Hold:0|MPos:0.000,0.000,0.000|FS:0,0>')
+  const change = '[MSG:INFO: MSG, T2 V-bit - change tool]'
+
+  it('a tool change shows the program\'s message until it is resumed', async () => {
+    await connect(); run(); report(change)
+    expect(store().holdMessage).toBeNull()
+    hold()
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+    run()
+    expect(store().holdMessage).toBeNull()
+  })
+  it('takes a message that comes just after the hold', async () => {
+    await connect(); run(); hold(); report(change)
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+  })
+  it('our own pause shows none, and keeps it for the M0 still to come', async () => {
+    await connect(); run(); report(change)
+    store().feedHold(); hold()
+    expect(store().holdMessage).toBeNull()
+    run(); hold()
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+  })
+  it('a pause that came to nothing does not hide the next job\'s message', async () => {
+    await connect(); run(); store().stopMotion()
+    report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>')
+    run(); report(change); hold()
+    expect(store().holdMessage).toBe('T2 V-bit - change tool')
+  })
+  it('is not the first tool\'s note, nor a message the program has gone on from', async () => {
+    await connect(); run(); report('[MSG:INFO: MSG, T1 V-bit - start with this tool]'); hold()
+    expect(store().holdMessage).toBeNull()
+    run(); report(change); report('[MSG:INFO: PRINT, Op 2 of 2: Pocket]'); hold()
+    expect(store().holdMessage).toBeNull()
+  })
+
+  const alarm = (code: number) => { report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>'); report(`ALARM:${code}`) }
+  it('leaves a soft limit by a reset, and the unhomed alarm that follows by $X', async () => {
+    await connect(); alarm(2)
+    expect(store().alarmCode).toBe(2)
+    store().clearAlarm(); await flush()
+    expect(sent()).toEqual(['\x18'])
+    alarm(14)
+    store().clearAlarm(); await flush()
+    expect(sent()).toEqual(['$X'])
+    report('<Idle|MPos:0.000,0.000,0.000|FS:0,0>')
+    expect(store().alarmCode).toBeNull()
+  })
+  it('keeps the reason when it comes before the report that says Alarm', async () => {
+    await connect(); report('ALARM:1'); run()
+    report('<Alarm|MPos:0.000,0.000,0.000|FS:0,0>')
+    expect(store().alarmCode).toBe(1)
   })
 })
 

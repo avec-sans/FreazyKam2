@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
+import { Bell, BellOff, RefreshCw, Upload, Trash2, Folder, FileText, CornerLeftUp, Play, Pause, Square, X, Eject, DraftingCompass, Send, CircleCheck, Circle, TriangleAlert, SlidersHorizontal } from 'lucide-react'
 import { ICON } from '../theme'
 import { thousands } from '../thousands'
 import { hasRotaryAxis, needsAZero, useMachineStore, wholeTurns } from '../machine/machineStore'
@@ -39,7 +39,7 @@ import { useMachineLibraryStore } from '../store/machineLibraryStore'
 import { useToolpathStore } from '../store/toolpathStore'
 import { willReachProgram } from '../cam/programOps'
 
-const iconBtn = 'p-1 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
+const iconBtn = 'p-1 touch:p-2 rounded text-secondary hover:bg-hover hover:text-primary disabled:opacity-40 disabled:hover:bg-transparent'
 const sectionCls = 'rounded-xl border border-subtle bg-raised'
 
 // THE MACHINE IN USE, at the head of the Machine step: the router this screen drives. With more
@@ -237,11 +237,11 @@ export default function SdCardPanel() {
               {!f.isDir && <span className="tabular-nums text-tertiary">{f.size}</span>}
               {!f.isDir && (armed === f.name
                 ? (
-                  <button className="px-1.5 rounded bg-danger text-on-inverse" onMouseLeave={() => setArmed(null)}
+                  <button className="px-1.5 rounded bg-danger-fill text-white" onMouseLeave={() => setArmed(null)}
                     onClick={() => { setArmed(null); void m.sdDelete(f.name) }}>Delete?</button>
                 )
                 : (
-                  <button className={`${iconBtn} opacity-0 group-hover:opacity-100 focus:opacity-100`} title="Delete"
+                  <button className={`${iconBtn} opacity-0 group-hover:opacity-100 touch:opacity-100 focus:opacity-100`} title="Delete"
                     disabled={busy || running} onClick={() => setArmed(f.name)}>
                     <Trash2 size={ICON.sm} />
                   </button>
@@ -319,7 +319,7 @@ function JobProgress({ pct, held }: { pct: number; held: boolean }) {
 }
 
 function JobBox() {
-  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, job: s.job, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
+  const m = useMachineStore(useShallow((s) => ({ link: s.link, position: s.position, holdMessage: s.holdMessage, job: s.job, jobSound: s.jobSound, setJobSound: s.setJobSound, zeroed: s.zeroed, unloadJob: s.unloadJob, sdBusy: s.sdBusy, runJob: s.runJob, resume: s.resume, feedHold: s.feedHold, cancelJob: s.cancelJob, softReset: s.softReset })))
   const origin = useWorkpieceStore((s) => s.origin)
   const zOrigin = useWorkpieceStore((s) => s.zOrigin)
   const spindleType = useWorkpieceStore((s) => s.spindleType)
@@ -371,6 +371,10 @@ function JobBox() {
       <div className="flex items-center pl-3.5 pr-2.5 pt-3 pb-1.5">
         <span className="flex-1 text-section uppercase text-tertiary">Job</span>
         {fromProject && <span className="text-label text-tertiary">from this project</span>}
+        <IconButton size={28} className="ml-1" label={m.jobSound ? 'Sound when a job ends: on' : 'Sound when a job ends: off'} aria-pressed={m.jobSound}
+          onClick={() => m.setJobSound(!m.jobSound)}>
+          {m.jobSound ? <Bell size={15} /> : <BellOff size={15} />}
+        </IconButton>
       </div>
       <div className="px-3.5 pb-3.5 space-y-3">
         <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-hover/60 border border-subtle">
@@ -433,6 +437,14 @@ function JobBox() {
           </div>
         )}
 
+        {/* Which bit to fit, at a tool change: the program's own message, sent with its M0. */}
+        {held && m.holdMessage && (
+          <div role="status" className="rounded-lg bg-tint-warn-bg text-tint-warn-fg px-3 py-2.5">
+            <p className="text-label font-medium">Waiting for you</p>
+            <p className="text-body font-semibold break-words">{m.holdMessage}</p>
+          </div>
+        )}
+
         {running && sd && <JobProgress pct={pct} held={held} />}
 
         {!running ? (
@@ -466,7 +478,7 @@ function JobBox() {
         {/* TODO(redesign): Dry run (the design's button beside Pause) is not built yet. */}
         {!running && job && !allZeroed && <p className="text-label text-warn">Zero {unzeroed} before running.</p>}
         {held && stopped && (
-          <p className="text-label text-secondary">Paused. Resume, or Cancel to end the job here — the spindle stops and Z lifts to the safe height.</p>
+          <p className="text-label text-secondary">{m.holdMessage ? 'Resume when you are ready' : 'Paused. Resume'}, or Cancel to end the job here — the spindle stops and Z lifts to the safe height.</p>
         )}
       </div>
     </section>

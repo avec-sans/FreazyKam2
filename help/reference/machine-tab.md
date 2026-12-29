@@ -12,7 +12,15 @@
 
 ## Machine states
 
-Idle · Run · Jog · Hold · Home · Alarm (shows **Unlock**)
+Idle · Run · Jog · Hold · Home · Alarm
+
+In **Alarm**, the connection card says what happened and what to do:
+
+| Button | When |
+|---|---|
+| **Unlock** | Most alarms. Sends `$X` |
+| **Reset** | A limit switch hit, a move past the machine's travel, or an emergency stop. The controller ignores `$X` there. It may then ask for homing, with **Unlock** |
+| Both | The machine was in Alarm before you connected, so the reason is not known |
 
 ## WiFi signal
 
@@ -58,6 +66,18 @@ jog pad. **Homing, probe and motors** under them opens the rest:
 | Probe | Probe Z · Settings | Touch-plate Z zero |
 | Motors | Enable · Disable | Power steppers on/off |
 | Go | Safe Z, then X0 Y0 | Needs all three zeroed |
+
+## Type a position
+
+Click the X, Y or Z position on its card, while the machine is Idle, and type a number.
+
+| Button | Does |
+|---|---|
+| Set | The spot where the tool stands becomes that number. Nothing moves |
+| Go | Moves that axis there, at the jog feed. Needs the axis zeroed |
+
+With Z zeroed, **Go** on X or Y goes up to the safe height first. On Z it goes straight there, and is
+outlined when that is below the stock surface. **Enter** only takes the number.
 
 ## Rotary axis
 
@@ -167,7 +187,18 @@ or spindle set by hand, it also shows **Router speed**: the dial setting and rpm
 loaded job starts at. Set it, then click the line to tick it. Like the tool reminder, it does not hold
 Start back. A job that changes speed lists every speed in order, and keeps the list in view while it runs.
 
+At a tool change the card says **Waiting for you**, with the bit to fit. It is the `(MSG, …)` comment
+beside the program's `M0`, so a job from another CAM program can show one too.
+
 While a job runs the card shows how far it is, large, with how long it has run and about how long is left. The G-code holds no times, so "left" carries on the pace so far; it appears after about 20 seconds and starts over if the page is reloaded.
+
+### Sound
+
+A sound plays when a job is done, and a lower one when it stops on an alarm, an error or a lost
+connection. Not when you stop it yourself. It also plays with another browser tab in front.
+
+The **bell** on the Job card turns it off and on. Turning it on plays it once. If you reload the page
+during a job, click anywhere in it once, or the browser keeps it silent.
 
 ## Overrides
 
@@ -182,7 +213,7 @@ While a job runs the card shows how far it is, large, with how long it has run a
 
 | Command | Does |
 |---|---|
-| `$X` | Clear alarm |
+| `$X` | Clear alarm (not one that needs **Reset**) |
 | `$C` | Check mode (run without moving). Again to exit |
 | `[ESP420]` | Status and WiFi signal |
 | `[ESP410]` | WiFi networks in range |

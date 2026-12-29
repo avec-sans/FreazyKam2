@@ -28,6 +28,10 @@ import { rotarySurfaceZMM } from '../cam/rotary'
 import { parseSdListing, sdDownloadPath, sdJoin, sdRunCommand, sdUploadForm, type SdListing } from './fluidnc/sdFiles'
 import { jobPreview, type JobPreview } from './jobPreview'
 import { parsePrb, probeDownCommand, zOffsetFromProbe, probeAlarmMessage, type ProbeResult } from './fluidnc/probe'
+import { alarmInfo, isFirstToolNote, parseAlarm, parseProgramMessage } from './fluidnc/messages'
+import { isPhone } from '../util/phone'
+import { jobWatch, type JobEnd } from './jobEnd'
+import { playJobSound, unlockSound } from './jobSound'
 import { buildGcodeInputs, programFileName } from '../io/gcodeExport'
 import { reachesProgram } from '../cam/programOps'
 import { generateGcode } from '../cam/gcode'
@@ -108,6 +112,11 @@ interface MachineState {
   // mode, or before the first reading.
   wifi: WifiStatus | null
   position: Position
+  // Why the machine is in Alarm (fluidnc/messages alarmInfo); null when it is not, or when it
+  // went into Alarm before we were connected.
+  alarmCode: number | null
+  // What the program says it is waiting for, while an M0 holds it: which bit to fit.
+  holdMessage: string | null
   log: string[]
   // Jog settings, kept between sessions. The step is an INDEX into JOG_STEPS_MM
   // for the current units, so flipping mm/in lands on the matching row (10 mm ↔
@@ -152,6 +161,8 @@ interface MachineState {
   // the user sits — someone beside the machine sees its X axis running up or down, not
   // across. Display only: positions and clicks stay in work X/Y. Kept between sessions.
   mapRotation: 0 | 90 | 180 | 270
+  // A sound when a job ends (jobSound). Kept between sessions.
+  jobSound: boolean
   // The macro whose lines are being sent, if any — one at a time.
   macroRunning: string | null
   // Z touch plate: its thickness, how far down to search, the fast and slow probe feeds
@@ -184,6 +195,8 @@ interface MachineState {
   clearLog: () => void
   /** Remember a command the user TYPED (buttons are not history). */
   rememberCommand: (cmd: string) => void
+  /** Turning it on plays the sound, to hear that it works and how loud. */
+  setJobSound: (on: boolean) => void
   /** Turn the go-to map a further 90° clockwise. */
   rotateMap: () => void
   addMacro: (macro: Omit<Macro, 'id'>) => void
@@ -214,6 +227,8 @@ interface MachineState {
   setSpinRpm: (rpm: number) => void
   /** Make the current position the work zero on these axes (active coordinate system). */
   zero: (axes: ZeroAxis[]) => void
+  /** Make the current position work `mm` on this axis: `zero`, at another number. */
+  setWork: (axis: Axis, mm: number) => void
   /** Forget A's whole turns without moving it (see dropTurnsCommand). */
   dropTurns: () => void
   setHasHoming: (v: boolean) => void
@@ -231,6 +246,8 @@ interface MachineState {
    * the safe height, it is raised to the safe height first.
    */
   goTo: (x: number, y: number) => Promise<void>
+  /** The same for one axis alone, which must be zeroed; Z goes straight there, at the Z feed. */
+  goToAxis: (axis: Axis, mm: number) => Promise<void>
   /**
    * Z to the safe height (up OR down — it is a height above the stock either way),
    * then X0 Y0. Needs all three axes zeroed: without a Z zero there is no knowing
@@ -263,6 +280,8 @@ interface MachineState {
   resume: () => void
   /** Soft reset (Ctrl-X): stops everything at once, the running job included. */
   softReset: () => void
+  /** Leave Alarm the way this one needs: `$X`, or a soft reset for those `$X` does nothing in. */
+  clearAlarm: () => void
   /**
    * Abandon a paused job without an alarm: the same reset, but sent only once the
    * hold has come to a complete stop (Hold:0). Does nothing at any other time.
@@ -338,6 +357,12 @@ const SPIN_JOG_MIN = 10, SPIN_CHECK_MS = 10000, SPIN_START_MS = 3000
 let spinTimer: ReturnType<typeof setInterval> | undefined
 let spinStartTimer: ReturnType<typeof setTimeout> | undefined
 let spinEnd = 0, spinSeen = false, spinAgain = false
+// The program's last MSG, until the M0 it belongs to holds the machine: it comes when the line is
+// read, with moves still to run. `ourHold`: the hold under way was asked for here, so it is not
+// that M0, whose message is kept for when it comes.
+let pendingMessage: string | null = null
+let ourHold = false
+const watch = jobWatch()
 // A probe cycle under way, and the step of it waiting on the controller: for the PRB line
 // a G38.2 ends with, or for the machine to come to rest where a back-off jog was sent.
 // Anything that stops the machine rejects it, which ends the cycle there.
@@ -354,7 +379,7 @@ const failProbeWait = (why: string) => {
  *  default thickness and set Z zero wrong by the difference. */
 export const PERSISTED_MACHINE_KEYS = [
   'address', 'jogStepIndex', 'jogStepIndexZ', 'jogFeedXY', 'jogFeedZ', 'hasHoming', 'cmdHistory', 'macros', 'mapRotation',
-  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin', 'spinRpm',
+  'probePlateMM', 'probeSearchMM', 'probeFeedMmMin', 'probeSlowMmMin', 'spinRpm', 'jobSound',
 ] as const satisfies readonly (keyof MachineState)[]
 
 /** Of those, what belongs to one machine rather than to the user: kept with each machine of the
@@ -478,8 +503,54 @@ export const useMachineStore = create<MachineState>()(
         else if (state !== 'Idle' || spinSeen) endSpin()
       }
 
+      const onProgramMessage = (line: string) => {
+        const msg = parseProgramMessage(line)
+        if (!msg) return
+        // PRINT is the program moving on: whatever was said before it is not what a later hold waits for.
+        pendingMessage = msg.kind === 'MSG' && !isFirstToolNote(msg.text) ? msg.text : null
+        if (pendingMessage && get().position.state === 'Hold' && !ourHold) {
+          set({ holdMessage: pendingMessage })
+          pendingMessage = null
+        }
+      }
+      const followHold = (was: string, now: string) => {
+        if (now === 'Hold') {
+          if (was === 'Hold' || ourHold) return
+          set({ holdMessage: pendingMessage })
+          pendingMessage = null
+          return
+        }
+        if (was === 'Hold') { ourHold = false; if (get().holdMessage) set({ holdMessage: null }) }
+        if (now !== 'Run' && now !== 'Jog') { ourHold = false; pendingMessage = null }
+      }
+      const markOurHold = () => { if (['Run', 'Jog'].includes(get().position.state)) ourHold = true }
+      const setOffset = (axes: ZeroAxis[], at: number) => {
+        const cmd = zeroCommand(axes, at)
+        if (!cmd || get().link !== 'connected') return
+        void send(cmd, true)
+        const zeroed = { ...get().zeroed }
+        const mpos = get().position.mpos
+        for (const a of axes) {
+          zeroed[a] = true
+          if (a === 'a') continue
+          // G10 L20 makes the offset the current machine position, less `at`. Only a homed
+          // axis's machine position means the same thing after the next homing.
+          if (homed[a]) restorable[a] = mpos[a === 'x' ? 0 : a === 'y' ? 1 : 2] - at
+          else delete restorable[a]
+        }
+        set({ zeroed })
+      }
+
+      // Straight from the report that says so, not from an effect: a page behind another tab does
+      // not render.
+      const jobEnded = (end: JobEnd | null) => { if (end && get().jobSound) playJobSound(end) }
+
+      // `error` null: the user closed it.
       const teardown = (error: string | null) => {
+        jobEnded(watch.lost(error === null))
         endSpin()
+        pendingMessage = null
+        ourHold = false
         liftAfterCancel = false
         failProbeWait('Probing stopped — the connection was lost')
         if (keepAliveTimer) clearInterval(keepAliveTimer)
@@ -509,7 +580,7 @@ export const useMachineStore = create<MachineState>()(
         if (anyZeroed(z)) log(restoreOnConnect
           ? 'Disconnected — zeros will be restored on reconnect only if the machine is exactly where it is now'
           : 'Disconnected — X, Y and Z zeros no longer trusted; home or zero again after reconnecting')
-        set({ link: 'disconnected', error, wifi: null, zeroed: { x: false, y: false, z: false }, probeView: null })
+        set({ link: 'disconnected', error, wifi: null, alarmCode: null, holdMessage: null, zeroed: { x: false, y: false, z: false }, probeView: null })
       }
 
       const readWifi = async () => {
@@ -541,6 +612,9 @@ export const useMachineStore = create<MachineState>()(
           w?.resolve(prb)
           return
         }
+        const alarmed = parseAlarm(line)
+        if (alarmed !== null) set({ alarmCode: alarmed })
+        onProgramMessage(line)
         if (probeWait) {
           const alarm = /^ALARM:(\d+)/.exec(line)
           if (alarm) failProbeWait(probeAlarmMessage(Number(alarm[1]), get().probeSearchMM) ?? `The controller alarmed while probing (${line})`)
@@ -557,6 +631,9 @@ export const useMachineStore = create<MachineState>()(
           const next = applyStatus(prev, r)
           set({ position: next })
           followSpin(next.state)
+          followHold(prev.state, next.state)
+          if (prev.state === 'Alarm' && next.state !== 'Alarm') set({ alarmCode: null })
+          jobEnded(watch.report(next.state, next.sd !== null))
           if (ovHeading.feed === next.ov.feed) ovHeading.feed = null
           if (ovHeading.spindle === next.ov.spindle) ovHeading.spindle = null
           if (restoreOnConnect && r.wco) {
@@ -629,6 +706,7 @@ export const useMachineStore = create<MachineState>()(
           if (next.state !== prev.state || next.subState !== prev.subState) showStateInTitle(next)
           return
         }
+        watch.line(line)
         log(line)
       }
 
@@ -672,6 +750,8 @@ export const useMachineStore = create<MachineState>()(
       // the controller is unreachable, and retrying would only delay saying so.
       const socketLost = (why: string) => {
         socketGen++
+        // What the program says meanwhile is not heard, so this may be an M0 already passed.
+        pendingMessage = null
         // A bar turning turns on, but nothing starts by itself on a link that comes back.
         if (spinAgain) endSpin()
         const info = get().info
@@ -686,6 +766,7 @@ export const useMachineStore = create<MachineState>()(
             droppedAt = { mpos: [...p.mpos] as [number, number, number], moving: ['Run', 'Jog', 'Home'].includes(p.state) || !!p.sd }
           }
           reconnectTries++
+          watch.dropped()
           sessionId = ''
           log(`Controller connection ${why}${upFor} — reconnecting (${reconnectTries}/${RECONNECT_TRIES})`)
           set({ link: 'connecting', error: `Connection ${why} — reconnecting (${reconnectTries}/${RECONNECT_TRIES})…` })
@@ -765,6 +846,8 @@ export const useMachineStore = create<MachineState>()(
         info: null,
         wifi: null,
         position: EMPTY_POSITION,
+        alarmCode: null,
+        holdMessage: null,
         log: [],
         jogStepIndex: 2,
         jogStepIndexZ: 2,
@@ -781,6 +864,7 @@ export const useMachineStore = create<MachineState>()(
         cmdHistory: [],
         macros: [],
         mapRotation: 0,
+        jobSound: true,
         macroRunning: null,
         probePlateMM: 10,
         probeSearchMM: 25,
@@ -882,6 +966,10 @@ export const useMachineStore = create<MachineState>()(
           }
         },
 
+        setJobSound: (jobSound) => {
+          set({ jobSound })
+          if (jobSound) playJobSound('finished')
+        },
         rotateMap: () => set((s) => ({ mapRotation: ((s.mapRotation + 90) % 360) as 0 | 90 | 180 | 270 })),
 
         addMacro: (macro) => set((s) => ({ macros: [...s.macros, { ...macro, id: uid('macro') }] })),
@@ -912,6 +1000,8 @@ export const useMachineStore = create<MachineState>()(
 
         connect: async () => {
           if (link) return
+          // The Machine step is off there too (components/PhoneNotice).
+          if (isPhone()) { set({ error: 'A phone is too small to run a machine from. Use a tablet or a computer.' }); return }
           set({ link: 'connecting', error: null, relayMissing: false, info: null, position: EMPTY_POSITION })
           lineBuf = ''
           decoder = new TextDecoder()
@@ -1043,22 +1133,8 @@ export const useMachineStore = create<MachineState>()(
           if (spin) restartSpin(spin)
         },
 
-        zero: (axes) => {
-          const cmd = zeroCommand(axes)
-          if (!cmd || get().link !== 'connected') return
-          void send(cmd, true)
-          const zeroed = { ...get().zeroed }
-          const mpos = get().position.mpos
-          for (const a of axes) {
-            zeroed[a] = true
-            if (a === 'a') continue
-            // G10 L20 makes the offset the current machine position. Only a homed
-            // axis's machine position means the same thing after the next homing.
-            if (homed[a]) restorable[a] = mpos[a === 'x' ? 0 : a === 'y' ? 1 : 2]
-            else delete restorable[a]
-          }
-          set({ zeroed })
-        },
+        zero: (axes) => setOffset(axes, 0),
+        setWork: (axis, mm) => { if (get().position.state === 'Idle') setOffset([axis], mm) },
 
         dropTurns: () => {
           const { position, link: up } = get()
@@ -1126,11 +1202,16 @@ export const useMachineStore = create<MachineState>()(
         },
 
         goTo: async (x, y) => {
-          const { zeroed, position, jogFeedXY, jogFeedZ } = get()
+          const { zeroed, jogFeedXY } = get()
           if (!zeroed.x || !zeroed.y) return
-          const safeZ = safeWorkZ()
-          const lift = zeroed.z && position.wpos[2] < safeZ - 1e-3 ? { z: safeZ, feedZ: jogFeedZ } : undefined
-          for (const cmd of goToCommands(x, y, jogFeedXY, lift)) await send(cmd, true)
+          for (const cmd of goToCommands(x, y, jogFeedXY, liftFirst())) await send(cmd, true)
+        },
+        goToAxis: async (axis, mm) => {
+          const { zeroed, position, jogFeedXY, jogFeedZ, link: up } = get()
+          if (up !== 'connected' || !zeroed[axis] || position.state !== 'Idle') return
+          const cmds = axis === 'z' ? [zMoveCommand(mm, jogFeedZ)]
+            : goToCommands(axis === 'x' ? mm : null, axis === 'y' ? mm : null, jogFeedXY, liftFirst())
+          for (const cmd of cmds) if (cmd) await send(cmd, true)
         },
 
         sdRefresh: async (path) => {
@@ -1259,10 +1340,12 @@ export const useMachineStore = create<MachineState>()(
           // loaded one, so Run would start the file being replaced, not the one just
           // clicked; during an upload the file on the card is still being written.
           if (get().sdBusy) return
+          // Inside the click, or the browser will not let it sound later.
+          if (get().jobSound) unlockSound()
           if (job && get().position.state === 'Idle') void send(sdRunCommand(job.dir, job.name), true)
         },
         // Realtime bytes: acted on at once, not queued behind the program.
-        feedHold: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a feed hold'); void send('!', true) },
+        feedHold: () => { markOurHold(); macroAbort = true; endSpin(); failProbeWait('Probing stopped by a feed hold'); void send('!', true) },
         stopMotion: () => {
           macroAbort = true
           endSpin()
@@ -1274,15 +1357,22 @@ export const useMachineStore = create<MachineState>()(
             void send('\x18', false)
             return
           }
+          markOurHold()
           logAction('STOP (feed hold)', '!')
           void send('!', false)
         },
         resume: () => void send('~', true),
-        softReset: () => { macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
+        softReset: () => { watch.endedByUser(); macroAbort = true; endSpin(); failProbeWait('Probing stopped by a reset'); logAction('Soft reset', '\x18'); void send('\x18', false) },
+        clearAlarm: () => {
+          if (get().link !== 'connected') return
+          if (alarmInfo(get().alarmCode).action === 'reset') get().softReset()
+          else void send('$X', true)
+        },
         cancelJob: () => {
           if (!holdComplete(get().position)) return
           logAction('Cancel job (reset at Hold:0 — no alarm, position kept)', '\x18')
           liftAfterCancel = true
+          watch.endedByUser()
           void send('\x18', false)
         },
       }
@@ -1311,6 +1401,15 @@ export function safeWorkZ(): number {
   const ws = useWorkpieceStore.getState()
   return ws.safeHeightMM + stockZOffsetMM(ws)
 }
+
+/** The lift that comes before a move across: only when Z is zeroed and the tool is below the safe height. */
+function liftFirst(): { z: number; feedZ: number } | undefined {
+  const { zeroed, position, jogFeedZ } = useMachineStore.getState()
+  const z = safeWorkZ()
+  return zeroed.z && position.wpos[2] < z - 1e-3 ? { z, feedZ: jogFeedZ } : undefined
+}
+/** Will goToAxis lift Z first? */
+export const goAxisLifts = (axis: Axis): boolean => axis !== 'z' && !!liftFirst()
 
 // The relay window follows the toolbar's light/dark toggle while it is open.
 useUIStore.subscribe((s, prev) => {
