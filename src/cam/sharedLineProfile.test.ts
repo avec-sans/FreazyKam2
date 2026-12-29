@@ -341,20 +341,25 @@ describe('with a finishing pass', () => {
   })
   const len = (ss: number[][]) => ss.reduce((n, [a, b]) => n + b - a, 0)
 
+  /** Every 20 mm side of the squares standing at `xs` is cut from end to end, 3 mm off it. */
+  const wallsCut = (xs: number[], segs: MotionSegment[]) => xs.every((x) => Array.from({ length: 41 }, (_, k) => k / 2)
+    .every((t) => ([[x - 3, t], [x + 23, t], [x + t, -3], [x + t, 23]] as Pt2[]).every((q) => cutAtDepth(q, segs))))
+
   it('roughs the shared line once, then laps each wall on its own', () => {
     const r = cut(two, fin)
     expect(r.sharedLengthMM).toBeCloseTo(27, 6)
     expect(len(onX(r.segments, 23.5))).toBeCloseTo(27, 6)
-    expect(len(onX(r.segments, 23))).toBeCloseTo(26, 6)
-    expect(len(onX(r.segments, 24))).toBeCloseTo(26, 6)
-    expect(everyCutPathCut(two, r.segments)).toBe(true)
+    // As long as the wall: the lap rolls round the corners.
+    expect(len(onX(r.segments, 23))).toBeCloseTo(20, 6)
+    expect(len(onX(r.segments, 24))).toBeCloseTo(20, 6)
+    expect(wallsCut([0, 27], r.segments)).toBe(true)
   })
 
   it('laps come after every depth pass, and twice with a spring pass', () => {
     const { segments } = cut(two, fin)
     const lap = segments.findIndex((s) => !s.rapid && Math.abs(s.x - 23) < 1e-6)
     expect(segments.slice(lap).some((s) => !s.rapid && Math.abs(s.x - 23.5) < 1e-6)).toBe(false)
-    expect(len(onX(cut(two, { ...fin, springPass: true }).segments, 23))).toBeCloseTo(52, 6)
+    expect(len(onX(cut(two, { ...fin, springPass: true }).segments, 23))).toBeCloseTo(40, 6)
   })
 
   it('never comes nearer a wall than the cutter\'s radius', () => {
@@ -382,7 +387,7 @@ describe('with a finishing pass', () => {
     const r = cut(close, fin)
     expect(r.sharedLengthMM).toBe(0)
     expect(takeNotes().map((n) => n.short).join()).toContain('finishing pass')
-    expect(everyCutPathCut(close, r.segments)).toBe(true)
+    expect(wallsCut([0, 26], r.segments)).toBe(true)
   })
 
   it('a finish of 0 changes nothing', () => {
