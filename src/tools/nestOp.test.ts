@@ -140,39 +140,56 @@ describe('nest', () => {
     for (const b of placedBoxes(items, r.placements)) expect(b.minY).toBeLessThan(1)
   })
 
-  it('packs from the right and from the top as it does from the left and the bottom, seen in a mirror', () => {
+  it('packs from any corner, in rows or in columns, exactly as from the bottom left', () => {
     // Parts of one hand only: a mirror that flipped a part over would show.
     const items: NestItem[] = [30, 22, 18, 26, 12].map((n, i) => ({
       id: `h${i}`, currentAngleDeg: 90 * (i % 3),
       rings: [[[400 + 90 * i, 300], [400 + 90 * i + n, 300], [400 + 90 * i + n, 307], [407 + 90 * i, 307], [407 + 90 * i, 300 + 2 * n], [400 + 90 * i, 300 + 2 * n]] as Pt2[]],
     }))
     const wall = rect(40, 40, 15, 15)
-    for (const snapGapMM of [undefined, 4]) for (const rotationStepDeg of [0, 90]) {
-      const at = (packFrom: NestParams['packFrom']) => {
-        const r = nest(items, { ...PARAMS, sheetWidthMM: 130, spacingMM: 4, marginMM: 5, rotationStepDeg, packFrom, obstacles: [[wall]], ...(snapGapMM ? { snapGapMM } : {}) })
+    for (const packFrom of ['left', 'bottom'] as const) for (const packCorner of ['bottom-left', 'bottom-right', 'top-left', 'top-right'] as const) {
+      for (const snapGapMM of [undefined, 4]) for (const rotationStepDeg of [0, 90]) {
+        const r = nest(items, { ...PARAMS, sheetWidthMM: 130, spacingMM: 4, marginMM: 5, rotationStepDeg, packFrom, packCorner, obstacles: [[wall]], ...(snapGapMM ? { snapGapMM } : {}) })
         expect(r.unplacedIds).toEqual([])
         const boxes = placedBoxes(items, r.placements)
-        for (const b of boxes) {
-          expect(Math.min(b.minX, b.minY, 130 - b.maxX, 100 - b.maxY)).toBeGreaterThan(5 - 1e-6)
-          expect(boxGap(b, bbox(wall))).toBeGreaterThan(4 - 1e-6)
-        }
+        for (const b of boxes) expect(Math.min(b.minX, b.minY, 130 - b.maxX, 100 - b.maxY)).toBeGreaterThan(5 - 1e-6)
+        // Each L as its two bars, so one may stand in the angle of another.
+        const bars = r.placements.map((p) => {
+          const [a, b, c, d, e, f] = place(items.find((i) => i.id === p.id)!.rings[0], p)
+          return [bbox([a, b, c]), bbox([a, d, e, f])]
+        })
+        bars.forEach((own, i) => [[bbox(wall)], ...bars.slice(0, i)].forEach((other) => {
+          for (const b of own) for (const o of other) expect(boxGap(b, o)).toBeGreaterThan(4 - 1e-6)
+        }))
         // Turned only to an angle of the grid, counted from how each part was drawn.
         for (const p of r.placements) {
           const a = p.angleDeg + items.find((i) => i.id === p.id)!.currentAngleDeg!
           expect(Math.abs(rotationStepDeg ? a % 90 : a % 360)).toBeCloseTo(0, 9)
         }
-        return { r, minX: Math.min(...boxes.map((b) => b.minX)), minY: Math.min(...boxes.map((b) => b.minY)), maxX: Math.max(...boxes.map((b) => b.maxX)), maxY: Math.max(...boxes.map((b) => b.maxY)) }
+        // How far the nest stands from each side of the corner it started in, and how far it reaches.
+        const right = packCorner.endsWith('right'), top = packCorner.startsWith('top')
+        const nearX = Math.min(...boxes.map((b) => right ? 130 - b.maxX : b.minX)), nearY = Math.min(...boxes.map((b) => top ? 100 - b.maxY : b.minY))
+        expect(nearX).toBeLessThan(7)
+        expect(nearY).toBeLessThan(7)
+        if (snapGapMM) {
+          expect([nearX, nearY].every((v) => Math.abs(v - 5) < 1e-6)).toBe(true)
+          expect(r.usedWidthMM).toBeCloseTo(Math.max(...boxes.map((b) => right ? 130 - b.minX : b.maxX)), 6)
+          expect(r.usedHeightMM).toBeCloseTo(Math.max(...boxes.map((b) => top ? 100 - b.minY : b.maxY)), 6)
+        }
       }
-      const right = at('right'), top = at('top')
-      if (snapGapMM) {
-        expect(right.maxX).toBeCloseTo(125, 6)
-        expect(top.maxY).toBeCloseTo(95, 6)
-        // What is used is measured from the edge it grew from.
-        expect(right.r.usedWidthMM).toBeCloseTo(130 - right.minX, 6)
-        expect(top.r.usedHeightMM).toBeCloseTo(100 - top.minY, 6)
-      }
-      expect(right.maxX).toBeGreaterThan(123)
-      expect(top.maxY).toBeGreaterThan(93)
+    }
+  })
+
+  it('puts the first part in the corner asked for, and the next beside or above it', () => {
+    const items = squares(2, 30)
+    for (const [packCorner, first, row, column] of [
+      ['bottom-left', [0, 0], [30, 0], [0, 30]], ['bottom-right', [170, 0], [140, 0], [170, 30]],
+      ['top-left', [0, 170], [30, 170], [0, 140]], ['top-right', [170, 170], [140, 170], [170, 140]],
+    ] as const) for (const packFrom of ['left', 'bottom'] as const) {
+      const r = nest(items, { ...PARAMS, sheetWidthMM: 200, sheetHeightMM: 200, spacingMM: 0, snapGapMM: 1e-6, marginMM: 0, packFrom, packCorner })
+      const at = placedBoxes(items, r.placements).map((b) => [Math.round(b.minX), Math.round(b.minY)])
+      expect(at).toContainEqual([...first])
+      expect(at).toContainEqual([...(packFrom === 'bottom' ? row : column)])
     }
   })
 

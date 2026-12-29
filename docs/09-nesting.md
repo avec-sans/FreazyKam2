@@ -38,7 +38,7 @@ ticked, carried onto another sheet of the same stock. See
 | **Part Gap** | Space between parts. At minimum, leave room for the cutter plus tabs |
 | **Edge Margin** | Space kept clear at the edge of the stock — for clamps, and for the fact that the edge of a board is rarely straight |
 | **Rotation Step** | How freely parts may be turned |
-| **Pack From** | Which edge parts pile against, and therefore what shape the offcut is |
+| **Pack From** | The corner the first part goes in and the direction the board fills, and so where the offcut is and what shape it has |
 | **Fill stock with copies** | Repeat a single part — as many as fit, or a set number — and optionally copy its toolpaths and tabs to every copy |
 | **Nest inside holes** | Let small parts sit in the holes of larger ones |
 | **Avoid other paths** | Treat unselected paths as ground already taken |
@@ -83,13 +83,14 @@ not to use 15°; on anything where the grain shows, use **None** and accept the 
 
 ### Pack From decides the shape of the offcut
 
-All four waste the same *area*. They differ in what shape it's in, and that is what
-decides whether it's stock or scrap:
+Click a corner of the little board to say where the first part goes, then pick a direction. The
+picture shows how the board fills. Every choice wastes the same *area*: what differs is the
+shape of the offcut and where it is, and that is what decides whether it's stock or scrap:
 
-- **Left** — the offcut is a **full-height strip off the end of the board**. **Right** leaves
-  that strip at the left end.
-- **Bottom** — the offcut is a **full-width band along the top**. **Top** leaves it along the
-  bottom.
+- **Vertical** — columns, and the offcut is a **full-height strip** on the side away from the
+  corner.
+- **Horizontal** — rows, and the offcut is a **full-width band** on the side away from the
+  corner.
 
 Pick whichever leaves a piece you'd actually use. A long narrow strip is useful for rails
 and edging; a wide shallow band suits panels.

@@ -17,6 +17,7 @@ import { applyBridges } from '../../tools/bridgesRun'
 import { BRIDGE_DEFAULTS } from '../../cam/bridges'
 import { NumericInput } from '../../components/NumericInput'
 import { cancelWork, isWorkCancelled } from '../../workers/workerClient'
+import { PackFromPicker } from './PackFromPicker'
 import { runNest, nestCutGap, gapSourceOf, gapSettings, NEST_JOB, NEST_DEFAULTS, ROT_LABEL, rotOptionOf, FINE_ROTATION_MAX_PARTS, type NestFormState, type NestReport, type RotOption } from '../../tools/nestRun'
 
 /**
@@ -29,14 +30,6 @@ import { runNest, nestCutGap, gapSourceOf, gapSettings, NEST_JOB, NEST_DEFAULTS,
 export interface NestEditCtx {
   defId: string
 }
-
-/** What each Pack From leaves over. */
-const OFFCUT = {
-  left: 'The offcut is left as a full-height strip off the end of the board.',
-  right: 'The offcut is left as a full-height strip at the left end of the board.',
-  bottom: 'The offcut is left as a full-width band along the top of the stock.',
-  top: 'The offcut is left as a full-width band along the bottom of the stock.',
-} as const
 
 export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: NestEditCtx }) {
   const livePaths = usePathsStore((s) => s.paths)
@@ -70,7 +63,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     && selection.every((p) => p.nest?.id === selection[0].nest!.id) ? selection[0].nest : undefined
   const fromStamp = (base: NestFormState, n: NonNullable<typeof stamp>): NestFormState => ({
     ...base, fillStock: false, spacingMM: n.spacingMM, marginMM: n.marginMM, rotation: rotOptionOf(n.rotationStepDeg),
-    packFrom: n.packFrom, useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
+    packFrom: n.packFrom, packCorner: n.packCorner ?? 'bottom-left', useHoles: n.useHoles, avoidOthers: n.avoidOthers, multiSheet: n.multiSheet,
     sharedLines: !!n.sharedToolId, sharedToolId: n.sharedToolId ?? base.sharedToolId,
     gapFromToolpaths: !!n.gapFromToolpaths,
   })
@@ -81,7 +74,7 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
     const p = fillParams.params
     return {
       ...base, fillStock: true, fillCount: p.count, spacingMM: p.spacingMM, marginMM: p.marginMM,
-      rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, useHoles: p.useHoles,
+      rotation: rotOptionOf(p.rotationStepDeg), packFrom: p.packFrom, packCorner: p.packCorner ?? 'bottom-left', useHoles: p.useHoles,
       avoidOthers: p.avoidOthers, sharedLines: !!p.sharedToolId, sharedToolId: p.sharedToolId ?? base.sharedToolId,
       copyToolpaths: p.copyToolpaths, gapFromToolpaths: !!p.gapFromToolpaths,
     }
@@ -253,15 +246,8 @@ export function NestForm({ onClose, editCtx }: { onClose: () => void; editCtx?: 
         </p>
       </div>
 
-      <div>
-        <ToggleRow label="Pack From"
-          options={['left', 'right', 'bottom', 'top'] as const}
-          value={form.packFrom}
-          onChange={(v) => up('packFrom', v)} />
-        <p className="text-label text-secondary normal-case mt-1">
-          {OFFCUT[form.packFrom]}
-        </p>
-      </div>
+      <PackFromPicker from={form.packFrom} corner={form.packCorner} widthMM={widthMM} heightMM={heightMM}
+        onChange={(packFrom, packCorner) => setForm((f) => ({ ...f, packFrom, packCorner }))} />
 
       {canFill && (
         <div>

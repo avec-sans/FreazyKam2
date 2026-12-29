@@ -48,7 +48,7 @@ import { cellOffset, nestCell } from '../cam/sheets'
 import { flattenPath, type Pt2 } from '../cam/pathFlattener'
 import { interiorPoint, ringsBBox, ringCrossingsAtY } from '../cam/geom'
 import { snapToGap } from './nestSnap'
-import type { PackEdge } from '../importers/svgImporter'
+import type { PackCorner } from '../importers/svgImporter'
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -85,10 +85,15 @@ export interface NestParams {
    * left over is a full-height strip off the END of the board — which is the
    * piece a woodworker can actually use, because length is the dimension you
    * trim and width is whatever the board already is. 'bottom' packs in rows from
-   * the bottom edge instead, for stock whose long axis runs the other way. 'right'
-   * and 'top' are those two seen in a mirror: the offcut is then at the other end.
+   * the bottom edge instead, for stock whose long axis runs the other way.
    */
-  packFrom?: PackEdge
+  packFrom?: 'left' | 'bottom'
+  /**
+   * The corner the first part goes in, bottom left when absent. With 'left' the columns
+   * then stand along that corner's side of the board and fill away from it, with 'bottom'
+   * the rows do, so the offcut is always on the opposite side.
+   */
+  packCorner?: PackCorner
   /** Whether a part may be nested inside another part's hole. */
   useHoles: boolean
   /** Ring sets that are already occupied — paths that were not selected for nesting. */
@@ -636,21 +641,22 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   //   S ∘ (rotate θ about c, then translate d) ∘ S
   //     = rotate −θ about Sc, then translate Sd
   //
-  // FROM THE FAR EDGE ('right', 'top') the stock is mirrored first, x → width − x or
-  // y → height − y, and the rest is as for 'left' and 'bottom'. A mirror turns the angle
-  // round as the swap does, so with both ('right') the angle comes back as it went in.
-  const packFrom = params.packFrom ?? 'left'
-  const flip = packFrom === 'left' || packFrom === 'right'
-  const far = packFrom === 'right' || packFrom === 'top'
-  const turnSign = flip === far ? 1 : -1
-  const mirror = ([x, y]: Pt2): Pt2 => !far ? [x, y] : flip ? [params.sheetWidthMM - x, y] : [x, params.sheetHeightMM - y]
+  // FROM ANOTHER CORNER the stock is mirrored first, x → width − x for a right-hand one and
+  // y → height − y for a top one, and the rest is as from the bottom left. Each mirror turns
+  // the angle round as the swap does, so an even number of them leaves it as it was.
+  const flip = (params.packFrom ?? 'left') === 'left'
+  const corner = params.packCorner ?? 'bottom-left'
+  const fromRight = corner.endsWith('right'), fromTop = corner.startsWith('top')
+  const mirrored = fromRight || fromTop
+  const turnSign = [flip, fromRight, fromTop].filter(Boolean).length % 2 ? -1 : 1
+  const mirror = ([x, y]: Pt2): Pt2 => [fromRight ? params.sheetWidthMM - x : x, fromTop ? params.sheetHeightMM - y : y]
   /** The mirror for a move rather than a point. */
-  const mirrorMove = (dx: number, dy: number): Pt2 => !far ? [dx, dy] : flip ? [-dx, dy] : [dx, -dy]
+  const mirrorMove = (dx: number, dy: number): Pt2 => [fromRight ? -dx : dx, fromTop ? -dy : dy]
   const toPacking = (rs: Pt2[][]): Pt2[][] => rs.map((r) => r.map((p) => {
     const [x, y] = mirror(p)
     return flip ? [y, x] : [x, y]
   }))
-  const asIs = !flip && !far
+  const asIs = !flip && !mirrored
   const work: NestItem[] = asIs
     ? items
     : items.map((i) => ({ id: i.id, rings: toPacking(i.rings), currentAngleDeg: turnSign * (i.currentAngleDeg ?? 0) }))
@@ -967,19 +973,19 @@ export function nest(items: NestItem[], params: NestParams, onPass?: (done: numb
   })
 
   // ── Shared lines ───────────────────────────────────────────────────────────
-  // In real coordinates, mirrored for a far edge, so it slides toward the edge the nest grew
-  // from. What is used is measured from that edge as well.
+  // In real coordinates, mirrored for another corner, so it slides toward the corner the nest
+  // started in. What is used is measured from that corner as well.
   let usedW = flip ? usedRows * res : usedCols * res
   let usedH = flip ? usedCols * res : usedRows * res
   if (params.snapGapMM && params.snapGapMM > 0 && out.length > 0) {
     const placedRings = (p: NestPlacement) => {
       const base = realRings.get(p.id.includes('#') ? p.id.slice(0, p.id.indexOf('#')) : p.id) ?? []
       const rings = translateRings(rotateRings(usableRings(base), p.pivotX, p.pivotY, p.angleDeg), p.dx, p.dy)
-      return far ? rings.map((r) => r.map(mirror)) : rings
+      return mirrored ? rings.map((r) => r.map(mirror)) : rings
     }
     const shifts = snapToGap(
       out.map((p) => ({ id: p.id, rings: placedRings(p) })),
-      (far ? params.obstacles?.map((rs) => rs.map((r) => r.map(mirror))) : params.obstacles) ?? [],
+      (mirrored ? params.obstacles?.map((rs) => rs.map((r) => r.map(mirror))) : params.obstacles) ?? [],
       { gapMM: params.snapGapMM, sheetWidthMM: params.sheetWidthMM, sheetHeightMM: params.sheetHeightMM, marginMM: params.marginMM, packFrom: flip ? 'left' : 'bottom' },
     )
     for (const p of out) {
