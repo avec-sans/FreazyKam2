@@ -13,7 +13,8 @@ Newest first. The date at the bottom right of the app is the version you have.
 - **Machine** step on a tablet held upright: position, bed, overrides and jog are one column, with **STOP** always in view.
 - On a touch screen, buttons, rows and fields are bigger. What a mouse finds by hovering is always there, or under **⋯** on the row.
 - In **Program**, drag an operation by its grip with a finger. Anywhere else on the list, a finger scrolls.
-- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https.
+- The screen stays on while a job runs, where the browser allows it. It needs FreazyKam opened over https, and on an iPad iPadOS 16.4 or later.
+- Installed on an iPad with iPadOS 26, the top bar is no longer blurred under the clock.
 - On a phone, FreazyKam says it does not fit, and the **Machine** step is off: that screen is too small to run a machine from.
 - Machine step: at a tool change the **Job** card says **Waiting for you** and names the bit to fit.
 - Machine step: in **Alarm**, the card says what happened and what to do. After a limit switch, a move past the machine's travel or an emergency stop the button is **Reset**, as FluidNC ignores **Unlock** there.
